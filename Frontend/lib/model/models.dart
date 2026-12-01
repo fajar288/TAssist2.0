@@ -136,9 +136,7 @@ class StudentModel {
     final name = mahasiswa['nama']?.toString() ?? '-';
     final persentaseRaw =
         double.tryParse(progres['persentase']?.toString() ?? '') ?? 0;
-    final progressValue = persentaseRaw > 1
-        ? (persentaseRaw / 100).clamp(0.0, 1.0)
-        : persentaseRaw.clamp(0.0, 1.0);
+    final progressValue = (persentaseRaw / 100).clamp(0.0, 1.0);
 
     return StudentModel(
       id: json['bimbingan_id']?.toString() ?? '',
@@ -151,11 +149,11 @@ class StudentModel {
       status: _mapStatus(json['status_bimbingan']?.toString()),
       progress: progressValue,
       counselingSince: json['tanggal_mulai']?.toString() ?? '-',
-      email: '-',
+      email: mahasiswa['email']?.toString() ?? '-',
       phone: '-',
-      meetingCount: 0,
-      taskCount: 0,
-      taskCompleted: 0,
+      meetingCount: int.tryParse(json['meeting_count']?.toString() ?? '') ?? 0,
+      taskCount: int.tryParse(json['task_count']?.toString() ?? '') ?? 0,
+      taskCompleted: int.tryParse(json['task_completed']?.toString() ?? '') ?? 0,
       topikTa: mahasiswa['topik_ta']?.toString(),
       judulTa: mahasiswa['judul_ta']?.toString(),
     );

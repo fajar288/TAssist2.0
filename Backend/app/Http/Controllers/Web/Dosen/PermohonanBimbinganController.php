@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Web\Dosen;
 
 use App\Http\Controllers\Controller;
 use App\Models\Bimbingan;
+use App\Models\Dosen;
+use App\Models\Mahasiswa;
 use App\Models\PermohonanBimbingan;
 use App\Services\NotifikasiService;
 use Illuminate\Http\Request;
@@ -64,56 +66,71 @@ class PermohonanBimbinganController extends Controller
         $dosenSession = session('dosen_user');
         $dosenId = $dosenSession['dosen_id'];
 
-        $permohonan = PermohonanBimbingan::with(['mahasiswa.user', 'dosen.user'])
-            ->where('permohonan_id', $id)
-            ->where('dosen_id', $dosenId)
-            ->first();
-
-        if (!$permohonan) {
-            return back()->with('error', 'Permohonan tidak ditemukan atau bukan milik Anda.');
-        }
-
-        if (!$permohonan->isMenunggu()) {
-            return back()->with('error', 'Permohonan ini sudah diproses sebelumnya.');
-        }
-
-        $dosen = $permohonan->dosen;
-        $dosen->refresh();
-
-        if (!$dosen->masihAdaKuota()) {
-            return back()->with('error', 'Kuota bimbingan Anda sudah penuh. Tidak dapat menerima permohonan.');
-        }
-
-        $mahasiswa = $permohonan->mahasiswa;
-
-        if ($mahasiswa->bimbinganAktif()->exists()) {
-            return back()->with('error', 'Mahasiswa ini sudah memiliki bimbingan aktif.');
-        }
-
-        DB::beginTransaction();
-
         try {
-            $permohonan->update([
-                'status' => 'diterima',
-            ]);
+            $result = DB::transaction(function () use ($dosenId, $id) {
+                $lockedDosen = Dosen::where('dosen_id', $dosenId)
+                    ->lockForUpdate()
+                    ->first();
 
-            $bimbingan = Bimbingan::create([
-                'permohonan_id'    => $permohonan->permohonan_id,
-                'mahasiswa_id'     => $permohonan->mahasiswa_id,
-                'dosen_id'         => $dosenId,
-                'tanggal_mulai'    => now()->toDateString(),
-                'status_bimbingan' => 'aktif',
-            ]);
+                $permohonan = PermohonanBimbingan::with(['mahasiswa.user', 'dosen.user'])
+                    ->where('permohonan_id', $id)
+                    ->where('dosen_id', $dosenId)
+                    ->lockForUpdate()
+                    ->first();
 
-            $bimbingan->progresTA()->create([
-                'bimbingan_id'     => $bimbingan->bimbingan_id,
-                'persentase'       => 0,
-                'status_progress'  => 'baru dimulai',
-                'updated_dosen_id' => $dosenId,
-                'catatan'          => 'Bimbingan dimulai.',
-            ]);
+                if (!$permohonan) {
+                    return ['error' => 'Permohonan tidak ditemukan atau bukan milik Anda.'];
+                }
 
-            DB::commit();
+                if (!$permohonan->isMenunggu()) {
+                    return ['error' => 'Permohonan ini sudah diproses sebelumnya.'];
+                }
+
+                $lockedMahasiswa = Mahasiswa::with('user')
+                    ->where('mahasiswa_id', $permohonan->mahasiswa_id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                if (!$lockedDosen || !$lockedDosen->masihAdaKuota()) {
+                    return ['error' => 'Kuota bimbingan Anda sudah penuh. Tidak dapat menerima permohonan.'];
+                }
+
+                if ($lockedMahasiswa->bimbinganAktif()->exists()) {
+                    return ['error' => 'Mahasiswa ini sudah memiliki bimbingan aktif.'];
+                }
+
+                $permohonan->update([
+                    'status' => 'diterima',
+                ]);
+
+                $bimbingan = Bimbingan::create([
+                    'permohonan_id'    => $permohonan->permohonan_id,
+                    'mahasiswa_id'     => $permohonan->mahasiswa_id,
+                    'dosen_id'         => $dosenId,
+                    'tanggal_mulai'    => now()->toDateString(),
+                    'status_bimbingan' => 'aktif',
+                ]);
+
+                $bimbingan->progresTA()->create([
+                    'bimbingan_id'     => $bimbingan->bimbingan_id,
+                    'persentase'       => 0,
+                    'status_progress'  => 'baru dimulai',
+                    'updated_dosen_id' => $dosenId,
+                    'catatan'          => 'Bimbingan dimulai.',
+                ]);
+
+                return [
+                    'bimbingan' => $bimbingan,
+                    'mahasiswa' => $lockedMahasiswa,
+                ];
+            });
+
+            if (isset($result['error'])) {
+                return back()->with('error', $result['error']);
+            }
+
+            $bimbingan = $result['bimbingan'];
+            $mahasiswa = $result['mahasiswa'];
 
             NotifikasiService::kirim(
                 userId   : $mahasiswa->user_id,
@@ -129,9 +146,9 @@ class PermohonanBimbinganController extends Controller
                 ->with('success', 'Permohonan berhasil diterima dan bimbingan aktif berhasil dibuat.');
 
         } catch (\Exception $e) {
-            DB::rollBack();
+            report($e);
 
-            return back()->with('error', 'Gagal menerima permohonan: ' . $e->getMessage());
+            return back()->with('error', 'Gagal menerima permohonan. Silakan coba lagi.');
         }
     }
 

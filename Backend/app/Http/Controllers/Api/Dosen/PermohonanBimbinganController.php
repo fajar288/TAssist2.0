@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api\Dosen;
 
 use App\Http\Controllers\Controller;
 use App\Models\Bimbingan;
+use App\Models\Dosen;
+use App\Models\Mahasiswa;
 use App\Models\PermohonanBimbingan;
 use App\Models\ProgresTA;
 use App\Services\NotifikasiService;
@@ -71,71 +73,83 @@ class PermohonanBimbinganController extends Controller
             return $this->errorResponse('Data dosen tidak ditemukan.', null, 404);
         }
 
-        $permohonan = PermohonanBimbingan::with([
-            'mahasiswa.user',
-            'dosen.user',
-        ])
-        ->where('permohonan_id', $id)
-        ->where('dosen_id', $dosen->dosen_id)
-        ->first();
-
-        if (!$permohonan) {
-            return $this->errorResponse(
-                'Permohonan tidak ditemukan atau bukan milik Anda.',
-                null, 404
-            );
-        }
-
-        if (!$permohonan->isMenunggu()) {
-            return $this->errorResponse(
-                'Permohonan ini sudah diproses sebelumnya.',
-                null, 422
-            );
-        }
-
-        $dosen->refresh();
-
-        // Cek kuota dosen
-        if (!$dosen->masihAdaKuota()) {
-            return $this->errorResponse(
-                'Kuota bimbingan Anda sudah penuh. Tidak dapat menerima permohonan.',
-                null, 422
-            );
-        }
-
-        // Cek apakah mahasiswa sudah punya bimbingan aktif
-        $mahasiswa = $permohonan->mahasiswa;
-        if ($mahasiswa->bimbinganAktif()->exists()) {
-            return $this->errorResponse(
-                'Mahasiswa ini sudah memiliki bimbingan aktif.',
-                null, 422
-            );
-        }
-
-        DB::beginTransaction();
         try {
-            // Update status permohonan
-            $permohonan->update(['status' => 'diterima']);
+            $result = DB::transaction(function () use ($dosen, $id) {
+                $lockedDosen = Dosen::where('dosen_id', $dosen->dosen_id)
+                    ->lockForUpdate()
+                    ->first();
 
-            // Buat data bimbingan otomatis
-            $bimbingan = Bimbingan::create([
-                'permohonan_id'    => $permohonan->permohonan_id,
-                'mahasiswa_id'     => $permohonan->mahasiswa_id,
-                'dosen_id'         => $dosen->dosen_id,
-                'tanggal_mulai'    => now()->toDateString(),
-                'status_bimbingan' => 'aktif',
-            ]);
+                $permohonan = PermohonanBimbingan::with(['mahasiswa.user', 'dosen.user'])
+                    ->where('permohonan_id', $id)
+                    ->where('dosen_id', $dosen->dosen_id)
+                    ->lockForUpdate()
+                    ->first();
 
-            // Buat progres TA awal
-            $bimbingan->progresTA()->create([
-                'bimbingan_id'     => $bimbingan->bimbingan_id,
-                'persentase'       => 0,
-                'status_progress'  => 'baru dimulai',
-                'updated_dosen_id' => $dosen->dosen_id,
-                'catatan'          => 'Bimbingan dimulai.',
-            ]);
+                if (!$permohonan) {
+                    return [
+                        'error'  => 'Permohonan tidak ditemukan atau bukan milik Anda.',
+                        'status' => 404,
+                    ];
+                }
 
-            DB::commit();
+                if (!$permohonan->isMenunggu()) {
+                    return [
+                        'error'  => 'Permohonan ini sudah diproses sebelumnya.',
+                        'status' => 422,
+                    ];
+                }
+
+                $lockedMahasiswa = Mahasiswa::with('user')
+                    ->where('mahasiswa_id', $permohonan->mahasiswa_id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                if (!$lockedDosen || !$lockedDosen->masihAdaKuota()) {
+                    return [
+                        'error'  => 'Kuota bimbingan Anda sudah penuh. Tidak dapat menerima permohonan.',
+                        'status' => 422,
+                    ];
+                }
+
+                if ($lockedMahasiswa->bimbinganAktif()->exists()) {
+                    return [
+                        'error'  => 'Mahasiswa ini sudah memiliki bimbingan aktif.',
+                        'status' => 422,
+                    ];
+                }
+
+                $permohonan->update(['status' => 'diterima']);
+
+                $bimbingan = Bimbingan::create([
+                    'permohonan_id'    => $permohonan->permohonan_id,
+                    'mahasiswa_id'     => $permohonan->mahasiswa_id,
+                    'dosen_id'         => $lockedDosen->dosen_id,
+                    'tanggal_mulai'    => now()->toDateString(),
+                    'status_bimbingan' => 'aktif',
+                ]);
+
+                $bimbingan->progresTA()->create([
+                    'bimbingan_id'     => $bimbingan->bimbingan_id,
+                    'persentase'       => 0,
+                    'status_progress'  => 'baru dimulai',
+                    'updated_dosen_id' => $lockedDosen->dosen_id,
+                    'catatan'          => 'Bimbingan dimulai.',
+                ]);
+
+                return [
+                    'permohonan' => $permohonan,
+                    'bimbingan'  => $bimbingan,
+                    'mahasiswa'  => $lockedMahasiswa,
+                ];
+            });
+
+            if (isset($result['error'])) {
+                return $this->errorResponse($result['error'], null, $result['status']);
+            }
+
+            $permohonan = $result['permohonan'];
+            $bimbingan  = $result['bimbingan'];
+            $mahasiswa  = $result['mahasiswa'];
 
             // Notifikasi ke mahasiswa
             NotifikasiService::kirim(
@@ -160,10 +174,9 @@ class PermohonanBimbinganController extends Controller
                     'nim'  => $mahasiswa->nim,
                 ],
             ]);
-
         } catch (\Exception $e) {
-            DB::rollBack();
-            return $this->errorResponse('Gagal memproses permohonan: ' . $e->getMessage(), null, 500);
+            report($e);
+            return $this->errorResponse('Gagal memproses permohonan. Silakan coba lagi.', null, 500);
         }
     }
 

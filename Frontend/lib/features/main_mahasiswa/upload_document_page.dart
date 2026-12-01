@@ -132,6 +132,19 @@ class _UploadDocumentPageState extends State<UploadDocumentPage> {
     return cleanName.substring(dotIndex + 1).toLowerCase();
   }
 
+  String _versionExtension(Map<String, dynamic> version) {
+    final ext = version['file_extension']?.toString().trim().toLowerCase() ?? '';
+    if (ext.isNotEmpty) return ext;
+    final fileName = version['file_name']?.toString() ?? '';
+    if (fileName.isNotEmpty) return _fileExtension(fileName);
+    return _fileExtension(version['file_url']?.toString() ?? '');
+  }
+
+  bool _isPdfVersion(Map<String, dynamic> version) {
+    if (version['is_pdf'] is bool) return version['is_pdf'] as bool;
+    return _versionExtension(version) == 'pdf';
+  }
+
   String _fileNameWithoutExtension(String fileName) {
     final dotIndex = fileName.lastIndexOf('.');
 
@@ -875,7 +888,10 @@ class _UploadDocumentPageState extends State<UploadDocumentPage> {
                         : ListView.builder(
                             itemCount: versions.length,
                             itemBuilder: (context, index) {
-                              return _buildVersionItem(versions[index]);
+                              return _buildVersionItem(
+                                versions[index],
+                                parentDokumenId: dokumenId,
+                              );
                             },
                           ),
                   ),
@@ -1061,8 +1077,14 @@ class _UploadDocumentPageState extends State<UploadDocumentPage> {
     );
   }
 
-  Widget _buildVersionItem(Map<String, dynamic> version) {
+  Widget _buildVersionItem(
+    Map<String, dynamic> version, {
+    int? parentDokumenId,
+  }) {
     final status = version['status_versi']?.toString();
+    final isPdf = _isPdfVersion(version);
+    final resolvedDokumenId =
+        int.tryParse(version['dokumen_id']?.toString() ?? '') ?? parentDokumenId;
     final uploader = version['uploader'] is Map
         ? Map<String, dynamic>.from(version['uploader'])
         : <String, dynamic>{};
@@ -1131,31 +1153,52 @@ class _UploadDocumentPageState extends State<UploadDocumentPage> {
                   const SizedBox(height: 8),
                   SizedBox(
                     width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: () {
-                        final versiId = int.tryParse(version['versi_id']?.toString() ?? '');
-                        if (versiId == null) return;
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => AnnotationViewerPage(
-                              versiId: versiId,
-                              dokumenId: int.tryParse(version['dokumen_id']?.toString() ?? ''),
-                              documentTitle: 'Versi ${version['nomor_versi'] ?? ''}',
-                              isDosen: false,
-                            ),
+                    child: Tooltip(
+                      message: isPdf
+                          ? 'Buka dokumen PDF dan lihat anotasi dosen'
+                          : 'Anotasi PDF hanya mendukung file berformat .pdf. Lihat masukan pada tombol Komentar.',
+                      child: OutlinedButton.icon(
+                        onPressed: isPdf
+                            ? () {
+                                final versiId = int.tryParse(
+                                  version['versi_id']?.toString() ?? '',
+                                );
+                                if (versiId == null) return;
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => AnnotationViewerPage(
+                                      versiId: versiId,
+                                      dokumenId: resolvedDokumenId,
+                                      documentTitle:
+                                          'Versi ${version['nomor_versi'] ?? ''}',
+                                      isDosen: false,
+                                    ),
+                                  ),
+                                );
+                              }
+                            : null,
+                        icon: const Icon(Icons.visibility_outlined, size: 16),
+                        label: const Text('Buka Dokumen & Anotasi'),
+                        style: OutlinedButton.styleFrom(
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                           ),
-                        );
-                      },
-                      icon: const Icon(Icons.visibility_outlined, size: 16),
-                      label: const Text('Buka Dokumen & Anotasi'),
-                      style: OutlinedButton.styleFrom(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                         ),
                       ),
                     ),
                   ),
+                  if (!isPdf) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'Format non-PDF tidak mendukung anotasi inline. Cek masukan dosen melalui tombol Komentar.',
+                      style: TextStyle(
+                        color: AppTheme.textMutedOf(context),
+                        fontSize: 11.5,
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -1431,8 +1474,7 @@ class _UploadDocumentPageState extends State<UploadDocumentPage> {
             ? Map<String, dynamic>.from(doc['versi_terbaru'])
             : <String, dynamic>{};
 
-        final fileUrl = latestVersion['file_url']?.toString() ?? '';
-        final extension = _fileExtension(fileUrl);
+        final extension = _versionExtension(latestVersion);
         final status = latestVersion['status_versi']?.toString();
         final versionNumber = latestVersion['nomor_versi']?.toString();
 

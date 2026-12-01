@@ -9,10 +9,14 @@ use App\Models\DokumenTA;
 use App\Models\FeedbackDokumen;
 use App\Models\VersiDokumen;
 use App\Services\NotifikasiService;
+use App\Services\SignedUrlService;
 use Illuminate\Http\Request;
 
 class DokumenFeedbackController extends Controller
 {
+    public function __construct(private SignedUrlService $signedUrls)
+    {
+    }
     public function index(Request $request)
     {
         $dosenSession = session('dosen_user');
@@ -65,6 +69,13 @@ class DokumenFeedbackController extends Controller
             ->paginate(10)
             ->withQueryString();
 
+        $signedFileUrls = [];
+        foreach ($dokumen as $item) {
+            if ($item->versiTerbaru) {
+                $signedFileUrls[$item->versiTerbaru->versi_id] = $this->signedUrls->fileUrl($item->versiTerbaru->versi_id);
+            }
+        }
+
         $stats = [
             'total_dokumen' => DokumenTA::whereHas('bimbingan', fn($q) => $q->where('dosen_id', $dosenId))->count(),
 
@@ -83,7 +94,8 @@ class DokumenFeedbackController extends Controller
             'bimbinganList',
             'search',
             'bimbinganId',
-            'stats'
+            'stats',
+            'signedFileUrls'
         ));
     }
 
@@ -107,7 +119,12 @@ class DokumenFeedbackController extends Controller
             ->where('dokumen_id', $id)
             ->firstOrFail();
 
-        return view('dosen.dokumen.show', compact('dokumen'));
+        $signedFileUrls = [];
+        foreach ($dokumen->versiDokumen as $versi) {
+            $signedFileUrls[$versi->versi_id] = $this->signedUrls->fileUrl($versi->versi_id);
+        }
+
+        return view('dosen.dokumen.show', compact('dokumen', 'signedFileUrls'));
     }
 
     public function storeFeedback(Request $request)
@@ -139,6 +156,10 @@ class DokumenFeedbackController extends Controller
 
         if ((int) $bimbingan->dosen_id !== (int) $dosenId) {
             return back()->with('error', 'Anda hanya dapat memberi feedback pada dokumen mahasiswa bimbingan Anda.');
+        }
+
+        if (!$bimbingan->isAktif()) {
+            return back()->with('error', 'Tidak dapat mengirim feedback pada bimbingan yang tidak aktif.');
         }
 
         $feedback = FeedbackDokumen::create([

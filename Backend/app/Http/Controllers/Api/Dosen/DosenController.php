@@ -8,6 +8,7 @@ use App\Http\Requests\Dosen\UpdateDosenProfileRequest;
 use App\Models\Bimbingan;
 use App\Models\DokumenTA;
 use App\Models\VersiDokumen;
+use App\Services\SignedUrlService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,6 +19,21 @@ use Illuminate\Support\Facades\Hash; // Import Hash
 class DosenController extends Controller
 {
     use ApiResponse;
+
+    public function __construct(private SignedUrlService $signedUrls)
+    {
+    }
+
+    private function formatAvatarUrl(?string $avatar): ?string
+    {
+        if (! $avatar) {
+            return null;
+        }
+
+        return preg_match('/^https?:\/\//i', $avatar)
+            ? $avatar
+            : Storage::url($avatar);
+    }
 
     public function profile(Request $request): JsonResponse
     {
@@ -35,7 +51,7 @@ class DosenController extends Controller
                 'user_id'     => $user->user_id,
                 'nama'        => $user->nama,
                 'email'       => $user->email,
-                'avatar'      => $user->avatar ? Storage::url($user->avatar) : null, // Tambahan avatar
+                'avatar'      => $this->formatAvatarUrl($user->avatar),
                 'status_akun' => $user->status_akun,
             ],
             'dosen' => [
@@ -73,8 +89,8 @@ class DosenController extends Controller
                 }
 
                 if ($request->hasFile('avatar')) {
-                    // Hapus avatar lama jika ada
-                    if ($user->avatar) {
+                    // Hapus avatar lokal lama jika ada (abaikan URL eksternal seperti Google avatar)
+                    if ($user->avatar && ! preg_match('/^https?:\/\//i', $user->avatar)) {
                         Storage::disk('public')->delete($user->avatar);
                     }
                     // Simpan avatar baru ke folder public/avatars
@@ -105,7 +121,7 @@ class DosenController extends Controller
                     'user_id' => $user->user_id,
                     'nama'    => $user->nama,
                     'email'   => $user->email,
-                    'avatar'  => $user->avatar ? Storage::url($user->avatar) : null, // Kembalikan URL avatar
+                    'avatar'  => $this->formatAvatarUrl($user->avatar),
                 ],
                 'dosen' => [
                     'dosen_id'        => $dosen->dosen_id,
@@ -117,8 +133,8 @@ class DosenController extends Controller
             ]);
 
         } catch (\Exception $e) {
-            // Jika ada kode yang gagal (misal gagal simpan foto), semua update dibatalkan
-            return $this->errorResponse('Gagal memperbarui profil: ' . $e->getMessage(), null, 500);
+            report($e);
+            return $this->errorResponse('Gagal memperbarui profil. Silakan coba lagi.', null, 500);
         }
     }
 
@@ -130,7 +146,10 @@ class DosenController extends Controller
             return $this->errorResponse('Data dosen tidak ditemukan.', null, 404);
         }
 
-        $bimbingan = Bimbingan::with(['mahasiswa.user', 'progresAktif'])
+        $bimbingan = Bimbingan::with(['mahasiswa.user', 'progresAktif.checklistProgress'])
+            ->withCount([
+                'jadwalBimbingan as meeting_count' => fn($q) => $q->where('status_konfirmasi', 'dikonfirmasi'),
+            ])
             ->where('dosen_id', $dosen->dosen_id)
             ->when(
                 $request->filled('status'),
@@ -140,13 +159,19 @@ class DosenController extends Controller
             ->paginate($request->get('per_page', 10));
 
         $data = $bimbingan->through(function ($b) {
+            $checklist = $b->progresAktif?->checklistProgress ?? collect();
+
             return [
                 'bimbingan_id'     => $b->bimbingan_id,
                 'tanggal_mulai'    => $b->tanggal_mulai->format('Y-m-d'),
                 'status_bimbingan' => $b->status_bimbingan,
+                'meeting_count'    => (int) ($b->meeting_count ?? 0),
+                'task_count'       => $checklist->count(),
+                'task_completed'   => $checklist->where('is_selesai', true)->count(),
                 'mahasiswa'        => [
                     'mahasiswa_id' => $b->mahasiswa->mahasiswa_id,
                     'nama'         => $b->mahasiswa->user->nama,
+                    'email'        => $b->mahasiswa->user->email,
                     'nim'          => $b->mahasiswa->nim,
                     'prodi'        => $b->mahasiswa->prodi,
                     'angkatan'     => $b->mahasiswa->angkatan,
@@ -258,11 +283,15 @@ class DosenController extends Controller
                 'deskripsi'     => $d->deskripsi,
                 'created_at'    => $d->created_at->format('Y-m-d H:i:s'),
                 'versi_terbaru' => $d->versiTerbaru ? [
-                    'versi_id'     => $d->versiTerbaru->versi_id,
-                    'nomor_versi'  => $d->versiTerbaru->nomor_versi,
-                    'file_url'     => Storage::url($d->versiTerbaru->file_url_or_path),
-                    'status_versi' => $d->versiTerbaru->status_versi,
-                    'uploaded_at'  => $d->versiTerbaru->uploaded_at->format('Y-m-d H:i:s'),
+                    'versi_id'       => $d->versiTerbaru->versi_id,
+                    'dokumen_id'     => $d->versiTerbaru->dokumen_id,
+                    'nomor_versi'    => $d->versiTerbaru->nomor_versi,
+                    'file_name'      => $d->versiTerbaru->fileName(),
+                    'file_extension' => $d->versiTerbaru->fileExtension(),
+                    'is_pdf'         => $d->versiTerbaru->isPdf(),
+                    'file_url'       => $this->signedUrls->fileUrl($d->versiTerbaru->versi_id),
+                    'status_versi'   => $d->versiTerbaru->status_versi,
+                    'uploaded_at'    => $d->versiTerbaru->uploaded_at->format('Y-m-d H:i:s'),
                 ] : null,
             ];
         });
@@ -301,8 +330,12 @@ class DosenController extends Controller
         $data = $versi->through(function ($v) {
             return [
                 'versi_id'       => $v->versi_id,
+                'dokumen_id'     => $v->dokumen_id,
                 'nomor_versi'    => $v->nomor_versi,
-                'file_url'       => Storage::url($v->file_url_or_path),
+                'file_name'      => $v->fileName(),
+                'file_extension' => $v->fileExtension(),
+                'is_pdf'         => $v->isPdf(),
+                'file_url'       => $this->signedUrls->fileUrl($v->versi_id),
                 'catatan_revisi' => $v->catatan_revisi,
                 'status_versi'   => $v->status_versi,
                 'uploaded_at'    => $v->uploaded_at->format('Y-m-d H:i:s'),

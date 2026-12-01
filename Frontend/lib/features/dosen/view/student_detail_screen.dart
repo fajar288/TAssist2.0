@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:tassist/core/export_helper.dart';
+import 'package:tassist/features/dosen/data/dosen_service.dart';
 import 'package:tassist/model/models.dart';
 import 'package:tassist/theme/app_theme.dart';
 import 'package:tassist/widgets/app_snackbars.dart';
@@ -10,6 +11,7 @@ import 'package:tassist/widgets/student_menu_title.dart';
 import 'package:tassist/features/dosen/view/dosen_student_documents_page.dart';
 import 'package:tassist/features/dosen/view/dosen_student_progress_page.dart';
 import 'package:tassist/features/berita_acara/view/berita_acara_management_page.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class StudentDetailPage extends StatefulWidget {
   final StudentModel student;
@@ -22,9 +24,11 @@ class StudentDetailPage extends StatefulWidget {
 
 class _StudentDetailPageState extends State<StudentDetailPage>
     with SingleTickerProviderStateMixin {
+  final DosenService _dosenService = DosenService();
   late AnimationController _animController;
   late Animation<double> _fadeAnim;
   late Animation<Offset> _slideAnim;
+  bool _isUpdatingStatus = false;
 
   StudentModel get student => widget.student;
 
@@ -491,27 +495,39 @@ class _StudentDetailPageState extends State<StudentDetailPage>
 
   Widget _buildContactSection(BuildContext context) {
     final primary = AppTheme.primaryOf(context);
+    final email = student.email.trim();
+    final hasValidEmail = email.isNotEmpty && email != '-';
     return Column(
       children: [
         StudentMenuTile(
           title: 'Email',
-          subtitle: student.email,
+          subtitle: hasValidEmail ? email : 'Belum tersedia',
           icon: Icons.email_outlined,
           iconColor: primary,
-          onTap: () {},
-        ),
-        StudentMenuTile(
-          title: 'Telepon',
-          subtitle: student.phone,
-          icon: Icons.phone_outlined,
-          iconColor: primary,
-          onTap: () {},
+          onTap: hasValidEmail ? () => _launchEmail(email) : null,
         ),
       ],
     );
   }
 
+  Future<void> _launchEmail(String email) async {
+    final uri = Uri(scheme: 'mailto', path: email);
+    try {
+      final launched = await launchUrl(uri);
+      if (!launched && mounted) {
+        AppSnackBars.error(context, 'Tidak dapat membuka aplikasi email.');
+      }
+    } catch (e) {
+      if (mounted) {
+        AppSnackBars.error(context, 'Gagal membuka email: $e');
+      }
+    }
+  }
+
   Widget _buildDangerZone(BuildContext context) {
+    final isAlreadyClosed =
+        student.status == 'completed' || student.status == 'warning';
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
@@ -540,7 +556,9 @@ class _StudentDetailPageState extends State<StudentDetailPage>
           ),
           const SizedBox(height: 8),
           Text(
-            'Mengakhiri bimbingan akan menghapus mahasiswa ini dari daftar bimbingan aktif Anda secara permanen.',
+            isAlreadyClosed
+                ? 'Status bimbingan ini sudah ditutup ($_statusLabel).'
+                : 'Mengakhiri bimbingan akan menutup status bimbingan aktif menjadi selesai atau dibatalkan.',
             style: TextStyle(
               fontSize: 12,
               color: AppTheme.textPrimaryOf(context),
@@ -551,9 +569,24 @@ class _StudentDetailPageState extends State<StudentDetailPage>
           SizedBox(
             width: double.infinity,
             child: OutlinedButton.icon(
-              onPressed: () => _confirmEndCounseling(context),
-              icon: const Icon(Icons.link_off_outlined, size: 16),
-              label: const Text('Akhiri Bimbingan'),
+              onPressed: (isAlreadyClosed || _isUpdatingStatus)
+                  ? null
+                  : () => _confirmEndCounseling(context),
+              icon: _isUpdatingStatus
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppTheme.declined,
+                      ),
+                    )
+                  : const Icon(Icons.link_off_outlined, size: 16),
+              label: Text(
+                isAlreadyClosed
+                    ? 'Bimbingan Telah Ditutup'
+                    : 'Akhiri Bimbingan',
+              ),
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppTheme.declined,
                 side: const BorderSide(color: AppTheme.declined, width: 1.5),
@@ -569,38 +602,123 @@ class _StudentDetailPageState extends State<StudentDetailPage>
     );
   }
 
-  void _confirmEndCounseling(BuildContext context) {
-    showDialog(
+  Future<void> _confirmEndCounseling(BuildContext context) async {
+    final bimbinganId = student.bimbinganIdAsInt;
+    if (bimbinganId == null) {
+      AppSnackBars.error(context, 'ID bimbingan tidak valid.');
+      return;
+    }
+
+    String selectedStatus = 'selesai';
+    final catatanController = TextEditingController();
+
+    final confirmedStatus = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd)),
-        title: const Text('End Counseling?',
-            style: TextStyle(fontWeight: FontWeight.w700)),
-        content: Text(
-          'Are you sure you want to end counseling for ${student.name}? This cannot be undone.',
-          style: const TextStyle(fontSize: 14, height: 1.5),
+      builder: (ctx) => StatefulBuilder(
+        builder: (dialogCtx, setDialogState) => AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+          ),
+          title: const Text(
+            'Akhiri Bimbingan?',
+            style: TextStyle(fontWeight: FontWeight.w700),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Pilih status akhir bimbingan untuk ${student.name}:',
+                style: const TextStyle(fontSize: 14, height: 1.5),
+              ),
+              const SizedBox(height: 12),
+              RadioGroup<String>(
+                groupValue: selectedStatus,
+                onChanged: (val) {
+                  if (val != null) setDialogState(() => selectedStatus = val);
+                },
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    RadioListTile<String>(
+                      contentPadding: EdgeInsets.zero,
+                      value: 'selesai',
+                      title: const Text('Selesai (Lulus / Tuntas)'),
+                      subtitle: const Text(
+                        'Memungkinkan penerbitan Berita Acara Bimbingan.',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                    ),
+                    RadioListTile<String>(
+                      contentPadding: EdgeInsets.zero,
+                      value: 'dibatalkan',
+                      title: const Text('Dibatalkan'),
+                      subtitle: const Text(
+                        'Menutup bimbingan tanpa penerbitan Berita Acara.',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: catatanController,
+                maxLines: 2,
+                maxLength: 500,
+                decoration: InputDecoration(
+                  labelText: 'Catatan (opsional)',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Batal'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, selectedStatus),
+              style: TextButton.styleFrom(foregroundColor: AppTheme.declined),
+              child: const Text(
+                'Akhiri Bimbingan',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              Navigator.pop(context);
-              AppSnackBars.error(
-                context,
-                'Counseling with ${student.name} has been ended.',
-              );
-            },
-            style: TextButton.styleFrom(foregroundColor: AppTheme.declined),
-            child: const Text('End Counseling',
-                style: TextStyle(fontWeight: FontWeight.w600)),
-          ),
-        ],
       ),
     );
+
+    final catatan = catatanController.text.trim();
+    catatanController.dispose();
+
+    if (confirmedStatus == null || !mounted) return;
+
+    setState(() => _isUpdatingStatus = true);
+    try {
+      await _dosenService.updateStatusBimbingan(
+        bimbinganId,
+        status: confirmedStatus,
+        catatan: catatan.isEmpty ? null : catatan,
+      );
+      if (!mounted) return;
+      AppSnackBars.success(
+        this.context,
+        'Status bimbingan ${student.name} diperbarui menjadi $confirmedStatus.',
+      );
+      Navigator.pop(this.context, true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isUpdatingStatus = false);
+      AppSnackBars.error(
+        this.context,
+        e.toString().replaceFirst('Exception: ', ''),
+      );
+    }
   }
 
   void _showSnackBar(BuildContext context, String message) {

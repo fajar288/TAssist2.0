@@ -71,8 +71,9 @@ class MahasiswaController extends Controller
             ], 201);
 
         } catch (\Throwable $e) {
+            report($e);
             return $this->errorResponse(
-                'Gagal melengkapi profil: ' . $e->getMessage(),
+                'Gagal melengkapi profil. Silakan coba lagi.',
                 null,
                 500
             );
@@ -140,8 +141,9 @@ class MahasiswaController extends Controller
             ]);
 
         } catch (\Throwable $e) {
+            report($e);
             return $this->errorResponse(
-                'Gagal memperbarui profil: ' . $e->getMessage(),
+                'Gagal memperbarui profil. Silakan coba lagi.',
                 null,
                 500
             );
@@ -172,11 +174,15 @@ class MahasiswaController extends Controller
 
         $data = $dosen->through(function ($d) {
             $bimbinganAktif = $d->bimbinganAktif()->count();
+            $rawAvatar = $d->user->avatar;
+            $avatarUrl = $rawAvatar
+                ? (preg_match('/^https?:\/\//i', $rawAvatar) ? $rawAvatar : Storage::url($rawAvatar))
+                : null;
             return [
                 'dosen_id'        => $d->dosen_id,
                 'nama'            => $d->user->nama,
                 'email'           => $d->user->email,
-                'avatar'          => $d->user->avatar ? \Illuminate\Support\Facades\Storage::url($d->user->avatar) : null,
+                'avatar'          => $avatarUrl,
                 'nid'             => $d->nid,
                 'bidang_keahlian' => $d->bidang_keahlian,
                 'kuota_bimbingan' => $d->kuota_bimbingan,

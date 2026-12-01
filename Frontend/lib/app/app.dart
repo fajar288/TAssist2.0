@@ -5,7 +5,6 @@ import '../features/auth/view/complete_student_profile_page.dart';
 import '../features/auth/view/edit_student_profile_page.dart';
 import '../features/chatbot/view/chatbot_conversation_list_page.dart';
 import '../features/chatbot/view/chatbot_page.dart';
-import '../features/loglearning/view/learning_placeholder_page.dart';
 import '../features/dosen/view/dashboard_dosen_page.dart';
 import '../features/main_mahasiswa/main_mahasiswa_page.dart';
 import '../features/splash/splash_screen.dart';
@@ -20,7 +19,6 @@ class TAssistApp extends StatelessWidget {
   static const String loginRoute          = '/';
   static const String dashboardRoute      = '/dashboard-mahasiswa';
   static const String dashboardDosenRoute = '/dashboard-dosen';   // ← counselor home
-  static const String learningRoute       = '/learning';
   static const String completeStudentProfileRoute = '/complete-student-profile';
   static const String editStudentProfileRoute     = '/edit-student-profile';
   static const String chatbotRoute        = '/chatbot';
@@ -49,7 +47,6 @@ class TAssistApp extends StatelessWidget {
             loginRoute:          (_) => const LoginPage(),
             dashboardRoute:      (_) => const DashboardMahasiswaWrapper(),
             dashboardDosenRoute: (_) => const DashboardDosenPage(),
-            learningRoute:       (_) => const LearningPlaceholderPage(),
             completeStudentProfileRoute: (_) => const CompleteStudentProfilePage(),
             editStudentProfileRoute: (_) => const EditStudentProfilePage(
               initialProfile: {},

@@ -219,11 +219,7 @@ class _DashboardMainMahasiswaPageState
 
     final raw = double.tryParse(latest['persentase']?.toString() ?? '') ?? 0;
 
-    if (raw > 1) {
-      return (raw / 100).clamp(0.0, 1.0);
-    }
-
-    return raw.clamp(0.0, 1.0);
+    return (raw / 100).clamp(0.0, 1.0);
   }
 
   int get _overallProgressPercent {

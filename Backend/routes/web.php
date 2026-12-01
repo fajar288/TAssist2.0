@@ -32,7 +32,9 @@ use App\Http\Controllers\Web\Dosen\ProgressChecklistController as DosenProgressC
 Route::prefix('admin')->name('admin.')->group(function () {
 
     Route::get('/login',  [AdminAuthController::class, 'showLogin'])->name('login');
-    Route::post('/login', [AdminAuthController::class, 'login'])->name('login.post');
+    Route::post('/login', [AdminAuthController::class, 'login'])
+        ->middleware('throttle:auth-login')
+        ->name('login.post');
 
     // =====================================================
     // PROTECTED — Butuh session admin
@@ -126,7 +128,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
 Route::prefix('dosen')->name('dosen.')->group(function () {
 
     Route::get('/login',  [DosenAuthController::class, 'showLogin'])->name('login');
-    Route::post('/login', [DosenAuthController::class, 'login'])->name('login.post');
+    Route::post('/login', [DosenAuthController::class, 'login'])
+        ->middleware('throttle:auth-login')
+        ->name('login.post');
 
     // =====================================================
     // PROTECTED — Butuh session dosen

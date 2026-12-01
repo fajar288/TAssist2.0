@@ -71,7 +71,7 @@
                 <option value="">Semua Status</option>
                 <option value="aktif" {{ $status === 'aktif' ? 'selected' : '' }}>Aktif</option>
                 <option value="selesai" {{ $status === 'selesai' ? 'selected' : '' }}>Selesai</option>
-                <option value="nonaktif" {{ $status === 'nonaktif' ? 'selected' : '' }}>Nonaktif</option>
+                <option value="dibatalkan" {{ $status === 'dibatalkan' ? 'selected' : '' }}>Dibatalkan</option>
             </select>
 
             <button

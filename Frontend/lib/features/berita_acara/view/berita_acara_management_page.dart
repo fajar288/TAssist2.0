@@ -683,10 +683,10 @@ class _ApprovalModalState extends State<_ApprovalModal> {
               TextField(
                 controller: _pinController,
                 obscureText: true,
-                keyboardType: TextInputType.number,
+                keyboardType: TextInputType.visiblePassword,
                 decoration: InputDecoration(
                   labelText: 'PIN Otorisasi (atau Password Akun Dosen)',
-                  hintText: 'Masukkan 6 digit PIN',
+                  hintText: 'Masukkan PIN atau password akun dosen',
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
                   prefixIcon: const Icon(Icons.lock_outline),
                 ),

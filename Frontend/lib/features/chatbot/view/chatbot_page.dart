@@ -1,6 +1,7 @@
 // lib/features/chatbot/view/chatbot_page.dart
 
 import 'package:flutter/material.dart';
+import '../../../core/api_client.dart';
 import '../../../model/chatbot_model.dart';
 import '../../../theme/app_theme.dart';
 import '../../../widgets/app_loading_widget.dart';
@@ -39,6 +40,7 @@ class _ChatbotPageState extends State<ChatbotPage> {
   String? _rateLimitError;
   String? _circuitBreakerError;
   String? _generalError;
+  String? _failedMessageText;
 
   final List<ChatbotPesanModel> _messages = [];
 
@@ -90,6 +92,13 @@ class _ChatbotPageState extends State<ChatbotPage> {
       }
     } catch (e) {
       if (mounted) {
+        if (e is ApiException && e.statusCode == 404) {
+          _resetToNewChat();
+          setState(() {
+            _isLoadingHistory = false;
+          });
+          return;
+        }
         setState(() {
           _generalError = 'Gagal memuat riwayat: ${e.toString().replaceFirst("Exception: ", "")}';
           _isLoadingHistory = false;
@@ -119,16 +128,18 @@ class _ChatbotPageState extends State<ChatbotPage> {
     }
 
     // Clear previous temporary errors
+    final optimisticId = -DateTime.now().millisecondsSinceEpoch;
     setState(() {
       _rateLimitError = null;
       _circuitBreakerError = null;
       _generalError = null;
+      _failedMessageText = null;
       _isSending = true;
 
       // Optimistic user message insertion
       _messages.add(
         ChatbotPesanModel(
-          id: DateTime.now().millisecondsSinceEpoch,
+          id: optimisticId,
           role: 'user',
           pesan: text,
           createdAt: DateTime.now(),
@@ -163,15 +174,28 @@ class _ChatbotPageState extends State<ChatbotPage> {
       if (!mounted) return;
 
       final errStr = e.toString().replaceFirst('Exception: ', '');
+      final statusCode = e is ApiException ? e.statusCode : null;
 
       setState(() {
         _isSending = false;
-        if (errStr.contains('429') || errStr.toLowerCase().contains('kuota') || errStr.toLowerCase().contains('limit')) {
-          _rateLimitError = 'Batas pesan harian tercapai (maksimum 50 pesan/hari). Kuota akan diperbarui besok.';
-        } else if (errStr.contains('503') || errStr.toLowerCase().contains('beban') || errStr.toLowerCase().contains('kapasitas')) {
-          _circuitBreakerError = 'Layanan Asisten TA sedang dalam beban puncak sistem. Silakan coba kembali dalam beberapa saat.';
+        // Remove failed optimistic user message so thread stays consistent
+        _messages.removeWhere((m) => m.id == optimisticId);
+
+        if (statusCode == 429) {
+          _rateLimitError =
+              'Batas pesan harian tercapai (maksimum 50 pesan/hari). Kuota akan diperbarui besok.';
+          _failedMessageText = text;
+        } else if (statusCode == 503) {
+          _circuitBreakerError =
+              'Layanan Asisten TA sedang dalam beban puncak sistem. Silakan coba kembali dalam beberapa saat.';
+          _failedMessageText = text;
         } else {
           _generalError = errStr;
+          _failedMessageText = text;
+        }
+
+        if (presetText == null && _textController.text.isEmpty) {
+          _textController.text = text;
         }
       });
       _scrollToBottom();
@@ -186,6 +210,7 @@ class _ChatbotPageState extends State<ChatbotPage> {
       _rateLimitError = null;
       _circuitBreakerError = null;
       _generalError = null;
+      _failedMessageText = null;
     });
   }
 
@@ -370,10 +395,24 @@ class _ChatbotPageState extends State<ChatbotPage> {
               style: TextStyle(fontSize: 12, color: AppTheme.textPrimaryOf(context)),
             ),
           ),
+          if (_failedMessageText != null)
+            TextButton(
+              onPressed: _isSending
+                  ? null
+                  : () {
+                      final retryText = _failedMessageText!;
+                      _textController.clear();
+                      _sendMessage(retryText);
+                    },
+              child: const Text('Coba Lagi'),
+            ),
           IconButton(
             tooltip: 'Tutup',
             icon: Icon(Icons.close_outlined, size: 16, color: AppTheme.textMutedOf(context)),
-            onPressed: () => setState(() => _generalError = null),
+            onPressed: () => setState(() {
+              _generalError = null;
+              _failedMessageText = null;
+            }),
           ),
         ],
       ),

@@ -32,6 +32,11 @@ class AnotasiDokumenController extends Controller
 
         Gate::authorize('create', [AnotasiDokumen::class, $versi]);
 
+        $bimbingan = $versi->dokumen?->bimbingan;
+        if (! $bimbingan || ! $bimbingan->isAktif()) {
+            return $this->errorResponse('Bimbingan tidak aktif. Tidak dapat menambahkan anotasi pada dokumen.', null, 422);
+        }
+
         // PDF-only validation (T-09)
         $filePath = strtolower($versi->file_url_or_path ?? '');
         if (! str_ends_with($filePath, '.pdf')) {
@@ -145,6 +150,15 @@ class AnotasiDokumenController extends Controller
 
         Gate::authorize('markRevised', $anotasi);
 
+        if ($anotasi->parent_id !== null) {
+            return $this->errorResponse('Hanya anotasi utama yang dapat ditandai sebagai revised.', null, 422);
+        }
+
+        $bimbingan = $anotasi->versiDokumen?->dokumen?->bimbingan;
+        if (! $bimbingan || ! $bimbingan->isAktif()) {
+            return $this->errorResponse('Bimbingan tidak aktif. Status anotasi tidak dapat diubah.', null, 422);
+        }
+
         if ($anotasi->status !== 'open') {
             return $this->errorResponse('Hanya anotasi berstatus open yang dapat ditandai sebagai revised.', null, 422);
         }
@@ -180,6 +194,15 @@ class AnotasiDokumenController extends Controller
         ])->findOrFail($id);
 
         Gate::authorize('resolve', $anotasi);
+
+        if ($anotasi->parent_id !== null) {
+            return $this->errorResponse('Hanya anotasi utama yang dapat diselesaikan.', null, 422);
+        }
+
+        $bimbingan = $anotasi->versiDokumen?->dokumen?->bimbingan;
+        if (! $bimbingan || ! $bimbingan->isAktif()) {
+            return $this->errorResponse('Bimbingan tidak aktif. Anotasi tidak dapat diselesaikan.', null, 422);
+        }
 
         DB::transaction(function () use ($anotasi) {
             $wasResolved = ($anotasi->status === 'resolved');
@@ -221,6 +244,11 @@ class AnotasiDokumenController extends Controller
         ])->findOrFail($id);
 
         Gate::authorize('reply', $parent);
+
+        $bimbingan = $parent->versiDokumen?->dokumen?->bimbingan;
+        if (! $bimbingan || ! $bimbingan->isAktif()) {
+            return $this->errorResponse('Bimbingan tidak aktif. Balasan anotasi tidak diizinkan.', null, 422);
+        }
 
         // Keep replies attached to the root parent
         $rootId = $parent->parent_id ?: $parent->anotasi_id;
@@ -318,9 +346,9 @@ class AnotasiDokumenController extends Controller
         });
 
         return $this->successResponse('Ringkasan anotasi dokumen berhasil diambil.', [
-            'dokumen_id'   => $dokumen->dokumen_id,
-            'nama_dokumen' => $dokumen->nama_dokumen,
-            'versi'        => $versiSummary,
+            'dokumen_id'    => $dokumen->dokumen_id,
+            'judul_dokumen' => $dokumen->judul_dokumen,
+            'versi'         => $versiSummary,
         ]);
     }
 }

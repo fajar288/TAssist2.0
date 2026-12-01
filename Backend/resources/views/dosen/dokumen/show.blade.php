@@ -104,7 +104,7 @@
                 <div class="space-y-5">
                     @forelse($dokumen->versiDokumen as $versi)
                         @php
-                            $fileUrl = \Illuminate\Support\Facades\Storage::url($versi->file_url_or_path);
+                            $fileUrl = $signedFileUrls[$versi->versi_id] ?? app(\App\Services\SignedUrlService::class)->fileUrl($versi->versi_id);
                             $feedbackList = $versi->feedbackDokumen->sortByDesc('created_at');
                         @endphp
 

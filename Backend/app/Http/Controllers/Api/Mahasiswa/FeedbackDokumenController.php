@@ -6,14 +6,18 @@ namespace App\Http\Controllers\Api\Mahasiswa;
 use App\Http\Controllers\Controller;
 use App\Models\Bimbingan;
 use App\Models\FeedbackDokumen;
+use App\Services\SignedUrlService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 
 class FeedbackDokumenController extends Controller
 {
     use ApiResponse;
+
+    public function __construct(private SignedUrlService $signedUrls)
+    {
+    }
 
     // GET /api/mahasiswa/feedback
     public function index(Request $request): JsonResponse
@@ -50,10 +54,13 @@ class FeedbackDokumenController extends Controller
                     'nama'     => $f->dosen->user->nama,
                 ],
                 'dokumen'        => [
-                    'dokumen_id'    => $f->versiDokumen->dokumen->dokumen_id,
-                    'judul_dokumen' => $f->versiDokumen->dokumen->judul_dokumen,
-                    'nomor_versi'   => $f->versiDokumen->nomor_versi,
-                    'file_url'      => Storage::url($f->versiDokumen->file_url_or_path),
+                    'dokumen_id'     => $f->versiDokumen->dokumen->dokumen_id,
+                    'judul_dokumen'  => $f->versiDokumen->dokumen->judul_dokumen,
+                    'nomor_versi'    => $f->versiDokumen->nomor_versi,
+                    'file_name'      => $f->versiDokumen->fileName(),
+                    'file_extension' => $f->versiDokumen->fileExtension(),
+                    'is_pdf'         => $f->versiDokumen->isPdf(),
+                    'file_url'       => $this->signedUrls->fileUrl($f->versiDokumen->versi_id),
                 ],
             ];
         });

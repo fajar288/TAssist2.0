@@ -25,7 +25,7 @@ class MahasiswaBimbinganController extends Controller
             ])
             ->where('dosen_id', $dosenId);
 
-        if ($status && in_array($status, ['aktif', 'selesai', 'nonaktif'])) {
+        if ($status && in_array($status, ['aktif', 'selesai', 'dibatalkan'])) {
             $query->where('status_bimbingan', $status);
         }
 
@@ -48,7 +48,7 @@ class MahasiswaBimbinganController extends Controller
         }
 
         $bimbingan = $query
-            ->orderByRaw("FIELD(status_bimbingan, 'aktif', 'selesai', 'nonaktif')")
+            ->orderByRaw("CASE status_bimbingan WHEN 'aktif' THEN 1 WHEN 'selesai' THEN 2 WHEN 'dibatalkan' THEN 3 ELSE 4 END")
             ->orderByDesc('tanggal_mulai')
             ->paginate(10)
             ->withQueryString();

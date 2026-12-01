@@ -11,7 +11,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Signed access to TA documents (T-02).
@@ -57,7 +57,7 @@ class DokumenFileController extends Controller
      * Stream the file. Reached only with a valid, unexpired signature
      * (the `signed` middleware enforces that before this method runs).
      */
-    public function show(int $versiId): BinaryFileResponse
+    public function show(int $versiId): StreamedResponse
     {
         $versi = VersiDokumen::find($versiId);
 
@@ -72,15 +72,22 @@ class DokumenFileController extends Controller
             abort(404);
         }
 
-        $response = response()->file($disk->path($path), [
-            'Content-Type'                => $disk->mimeType($path) ?: 'application/octet-stream',
-            // Flutter Web and the PDF viewer need this; they send no credentials.
-            'Access-Control-Allow-Origin' => '*',
-            'Cache-Control'               => 'private, max-age=0',
-        ]);
+        $mimeType = $disk->mimeType($path) ?: 'application/octet-stream';
+        $isPdf    = strtolower(pathinfo($path, PATHINFO_EXTENSION)) === 'pdf'
+            && $mimeType === 'application/pdf';
+        $safeFilename = str_replace(['"', "\r", "\n"], '', basename($path));
 
-        $response->headers->set('Content-Disposition', 'inline');
-
-        return $response;
+        return $disk->response(
+            $path,
+            $safeFilename,
+            [
+                'Content-Type'                => $mimeType,
+                // Flutter Web and the PDF viewer need this; they send no credentials.
+                'Access-Control-Allow-Origin' => '*',
+                'Cache-Control'               => 'private, max-age=0',
+                'X-Content-Type-Options'      => 'nosniff',
+            ],
+            $isPdf ? 'inline' : 'attachment'
+        );
     }
 }

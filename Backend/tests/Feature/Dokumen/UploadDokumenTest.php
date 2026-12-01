@@ -10,6 +10,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
 beforeEach(function () {
+    Storage::fake('dokumen');
     Storage::fake('public');
 });
 
@@ -42,7 +43,18 @@ it('uploads a document for a student with an active bimbingan', function () {
                 'jenis_dokumen',
                 'judul_dokumen',
                 'deskripsi',
-                'versi' => ['versi_id', 'nomor_versi', 'file_url', 'catatan_revisi', 'status_versi', 'uploaded_at'],
+                'versi' => [
+                    'versi_id',
+                    'dokumen_id',
+                    'nomor_versi',
+                    'file_name',
+                    'file_extension',
+                    'is_pdf',
+                    'file_url',
+                    'catatan_revisi',
+                    'status_versi',
+                    'uploaded_at',
+                ],
             ],
         ]);
 
@@ -62,10 +74,13 @@ it('uploads a document for a student with an active bimbingan', function () {
         ->and($versi->file_url_or_path)->toStartWith('dokumen_ta/'.$bimbingan->bimbingan_id.'/')
         ->and($versi->file_url_or_path)->toEndWith('proposal-ta.pdf');
 
-    Storage::disk('public')->assertExists($versi->file_url_or_path);
+    Storage::disk('dokumen')->assertExists($versi->file_url_or_path);
+    Storage::disk('public')->assertMissing($versi->file_url_or_path);
 
-    // The response exposes a public storage URL, not a bare path.
-    expect($response->json('data.versi.file_url'))->toBeString()->toContain('/storage/');
+    // The response exposes a signed URL for the private dokumen disk, not /storage/.
+    expect($response->json('data.versi.is_pdf'))->toBeTrue()
+        ->and($response->json('data.versi.file_extension'))->toBe('pdf')
+        ->and($response->json('data.versi.file_url'))->toBeString()->toContain("/api/v1/dokumen/{$versi->versi_id}/file?expires=");
 
     // The supervising professor is notified.
     $this->assertDatabaseHas('notifikasi', [
@@ -92,6 +107,7 @@ it('rejects an upload when the student has no active bimbingan', function () {
 
     $this->assertDatabaseCount('dokumen_ta', 0);
     $this->assertDatabaseCount('versi_dokumen', 0);
+    expect(Storage::disk('dokumen')->allFiles())->toBe([]);
     expect(Storage::disk('public')->allFiles())->toBe([]);
 });
 
@@ -113,6 +129,7 @@ it('rejects an upload when the bimbingan is no longer active', function () {
         ->assertJsonPath('message', 'Anda tidak memiliki bimbingan aktif. Upload dokumen tidak diizinkan.');
 
     $this->assertDatabaseCount('dokumen_ta', 0);
+    expect(Storage::disk('dokumen')->allFiles())->toBe([]);
     expect(Storage::disk('public')->allFiles())->toBe([]);
 });
 
@@ -145,4 +162,50 @@ it('forbids a dosen from using the mahasiswa upload endpoint', function () {
         ->assertJsonPath('success', false);
 
     $this->assertDatabaseCount('dokumen_ta', 0);
+});
+
+it('serves uploaded PDF end-to-end via signed URL from private dokumen disk', function () {
+    $dosen     = Dosen::factory()->create();
+    $mahasiswa = Mahasiswa::factory()->create();
+    Bimbingan::factory()->untuk($mahasiswa, $dosen)->create();
+
+    $uploadRes = $this->withHeaders(authHeaders($mahasiswa->user))
+        ->postJson('/api/v1/mahasiswa/dokumen', [
+            'jenis_dokumen' => 'bab1',
+            'judul_dokumen' => 'Bab 1 Pendahuluan',
+            'file'          => UploadedFile::fake()->create('bab 1 (final).pdf', 120, 'application/pdf'),
+        ]);
+
+    $uploadRes->assertCreated();
+    $versiId   = $uploadRes->json('data.versi.versi_id');
+    $signedUrl = $uploadRes->json('data.versi.file_url');
+
+    expect($uploadRes->json('data.versi.file_name'))->not->toContain(' ')
+        ->and($uploadRes->json('data.versi.is_pdf'))->toBeTrue();
+
+    // Fetch file directly using the signed URL (no auth header)
+    $pathWithQuery = parse_url($signedUrl, PHP_URL_PATH) . '?' . parse_url($signedUrl, PHP_URL_QUERY);
+    $fileRes = $this->get($pathWithQuery);
+
+    $fileRes->assertOk()
+        ->assertHeader('X-Content-Type-Options', 'nosniff');
+    expect($fileRes->headers->get('Content-Disposition'))->toStartWith('inline');
+
+    // Non-PDF upload should return attachment disposition & is_pdf = false
+    $docRes = $this->withHeaders(authHeaders($mahasiswa->user))
+        ->postJson("/api/v1/mahasiswa/dokumen/{$uploadRes->json('data.dokumen_id')}/versi", [
+            'file' => UploadedFile::fake()->create('lampiran.docx', 50, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
+        ]);
+
+    $docRes->assertCreated()
+        ->assertJsonPath('data.is_pdf', false)
+        ->assertJsonPath('data.file_extension', 'docx');
+
+    $docSignedUrl = $docRes->json('data.file_url');
+    $docPath = parse_url($docSignedUrl, PHP_URL_PATH) . '?' . parse_url($docSignedUrl, PHP_URL_QUERY);
+    $docFileRes = $this->get($docPath);
+
+    $docFileRes->assertOk()
+        ->assertHeader('X-Content-Type-Options', 'nosniff');
+    expect($docFileRes->headers->get('Content-Disposition'))->toStartWith('attachment;');
 });

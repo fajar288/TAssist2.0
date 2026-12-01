@@ -15,7 +15,6 @@ use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 
 class DokumenTAController extends Controller
 {
@@ -57,11 +56,12 @@ class DokumenTAController extends Controller
             ]);
 
             $file     = $request->file('file');
-            $fileName = time() . '_' . $user->user_id . '_' . $file->getClientOriginalName();
+            $safeName = preg_replace('/[^A-Za-z0-9._-]/', '_', $file->getClientOriginalName());
+            $fileName = time() . '_' . $user->user_id . '_' . $safeName;
             $filePath = $file->storeAs(
                 'dokumen_ta/' . $bimbingan->bimbingan_id,
                 $fileName,
-                'public'
+                'dokumen'
             );
 
             $versi = VersiDokumen::create([
@@ -92,8 +92,12 @@ class DokumenTAController extends Controller
                 'deskripsi'     => $dokumen->deskripsi,
                 'versi'         => [
                     'versi_id'        => $versi->versi_id,
+                    'dokumen_id'      => $versi->dokumen_id,
                     'nomor_versi'     => $versi->nomor_versi,
-                    'file_url'        => Storage::url($versi->file_url_or_path),
+                    'file_name'       => $versi->fileName(),
+                    'file_extension'  => $versi->fileExtension(),
+                    'is_pdf'          => $versi->isPdf(),
+                    'file_url'        => $this->signedUrls->fileUrl($versi->versi_id),
                     'catatan_revisi'  => $versi->catatan_revisi,
                     'status_versi'    => $versi->status_versi,
                     'uploaded_at'     => $versi->uploaded_at->format('Y-m-d H:i:s'),
@@ -101,7 +105,8 @@ class DokumenTAController extends Controller
             ], 201);
         } catch (\Exception $e) {
             DB::rollBack();
-            return $this->errorResponse('Gagal mengunggah dokumen: ' . $e->getMessage(), null, 500);
+            report($e);
+            return $this->errorResponse('Gagal mengunggah dokumen. Silakan coba lagi.', null, 500);
         }
     }
 
@@ -134,11 +139,15 @@ class DokumenTAController extends Controller
                 'deskripsi'     => $d->deskripsi,
                 'created_at'    => $d->created_at->format('Y-m-d H:i:s'),
                 'versi_terbaru' => $d->versiTerbaru ? [
-                    'versi_id'     => $d->versiTerbaru->versi_id,
-                    'nomor_versi'  => $d->versiTerbaru->nomor_versi,
-                    'file_url'     => Storage::url($d->versiTerbaru->file_url_or_path),
-                    'status_versi' => $d->versiTerbaru->status_versi,
-                    'uploaded_at'  => $d->versiTerbaru->uploaded_at->format('Y-m-d H:i:s'),
+                    'versi_id'       => $d->versiTerbaru->versi_id,
+                    'dokumen_id'     => $d->versiTerbaru->dokumen_id,
+                    'nomor_versi'    => $d->versiTerbaru->nomor_versi,
+                    'file_name'      => $d->versiTerbaru->fileName(),
+                    'file_extension' => $d->versiTerbaru->fileExtension(),
+                    'is_pdf'         => $d->versiTerbaru->isPdf(),
+                    'file_url'       => $this->signedUrls->fileUrl($d->versiTerbaru->versi_id),
+                    'status_versi'   => $d->versiTerbaru->status_versi,
+                    'uploaded_at'    => $d->versiTerbaru->uploaded_at->format('Y-m-d H:i:s'),
                 ] : null,
             ];
         });
@@ -170,8 +179,12 @@ class DokumenTAController extends Controller
         $data = $versi->through(function ($v) {
             return [
                 'versi_id'        => $v->versi_id,
+                'dokumen_id'      => $v->dokumen_id,
                 'nomor_versi'     => $v->nomor_versi,
-                'file_url'        => Storage::url($v->file_url_or_path),
+                'file_name'       => $v->fileName(),
+                'file_extension'  => $v->fileExtension(),
+                'is_pdf'          => $v->isPdf(),
+                'file_url'        => $this->signedUrls->fileUrl($v->versi_id),
                 'catatan_revisi'  => $v->catatan_revisi,
                 'status_versi'    => $v->status_versi,
                 'uploaded_at'     => $v->uploaded_at->format('Y-m-d H:i:s'),
@@ -229,11 +242,12 @@ class DokumenTAController extends Controller
             $nomorVersiBaru = $nomorVersiTerbaru + 1;
 
             $file     = $request->file('file');
-            $fileName = time() . '_v' . $nomorVersiBaru . '_' . $file->getClientOriginalName();
+            $safeName = preg_replace('/[^A-Za-z0-9._-]/', '_', $file->getClientOriginalName());
+            $fileName = time() . '_v' . $nomorVersiBaru . '_' . $safeName;
             $filePath = $file->storeAs(
                 'dokumen_ta/' . $bimbingan->bimbingan_id,
                 $fileName,
-                'public'
+                'dokumen'
             );
 
             $versi = VersiDokumen::create([
@@ -261,14 +275,18 @@ class DokumenTAController extends Controller
                 'versi_id'        => $versi->versi_id,
                 'dokumen_id'      => $dokumen->dokumen_id,
                 'nomor_versi'     => $versi->nomor_versi,
-                'file_url'        => Storage::url($versi->file_url_or_path),
+                'file_name'       => $versi->fileName(),
+                'file_extension'  => $versi->fileExtension(),
+                'is_pdf'          => $versi->isPdf(),
+                'file_url'        => $this->signedUrls->fileUrl($versi->versi_id),
                 'catatan_revisi'  => $versi->catatan_revisi,
                 'status_versi'    => $versi->status_versi,
                 'uploaded_at'     => $versi->uploaded_at->format('Y-m-d H:i:s'),
             ], 201);
         } catch (\Exception $e) {
             DB::rollBack();
-            return $this->errorResponse('Gagal mengupload versi: ' . $e->getMessage(), null, 500);
+            report($e);
+            return $this->errorResponse('Gagal mengupload versi dokumen. Silakan coba lagi.', null, 500);
         }
     }
 }

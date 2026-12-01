@@ -450,6 +450,28 @@ class DosenService {
     );
   }
 
+  Future<Map<String, dynamic>> proposeJadwal({
+    required int bimbinganId,
+    required String tanggal,
+    required String waktuMulai,
+    required String waktuSelesai,
+    required String mode,
+    String? catatan,
+  }) {
+    return _client.post(
+      '/dosen/jadwal',
+      body: {
+        'bimbingan_id': bimbinganId,
+        'tanggal': tanggal,
+        'waktu_mulai': waktuMulai,
+        'waktu_selesai': waktuSelesai,
+        'mode': mode,
+        if (catatan != null && catatan.trim().isNotEmpty)
+          'catatan': catatan.trim(),
+      },
+    );
+  }
+
   Future<Map<String, dynamic>> konfirmasiJadwal(
     int id, {
     required String statusKonfirmasi,
@@ -467,6 +489,21 @@ class DosenService {
     );
   }
 
+  Future<Map<String, dynamic>> updateStatusBimbingan(
+    int bimbinganId, {
+    required String status,
+    String? catatan,
+  }) {
+    return _client.put(
+      '/dosen/bimbingan/$bimbinganId/status',
+      body: {
+        'status': status,
+        if (catatan != null && catatan.trim().isNotEmpty)
+          'catatan': catatan.trim(),
+      },
+    );
+  }
+
   Future<Map<String, dynamic>> getNotifikasi() {
     return _client.get('/dosen/notifikasi');
   }
@@ -474,6 +511,8 @@ class DosenService {
   Future<Map<String, dynamic>> updateProfile({
     required String nama,
     required String kuotaBimbingan,
+    String? bidangKeahlian,
+    String? profilSingkat,
     String? password,
     String? passwordConfirmation,
     PlatformFile? avatarFile, // Ubah penamaan variabel
@@ -487,6 +526,8 @@ class DosenService {
         '_method': 'PUT',
         'nama': nama,
         'kuota_bimbingan': kuotaBimbingan,
+        if (bidangKeahlian != null) 'bidang_keahlian': bidangKeahlian.trim(),
+        if (profilSingkat != null) 'profil_singkat': profilSingkat.trim(),
         if (hasPassword) 'password': password,
         if (hasPassword) 'password_confirmation': passwordConfirmation ?? '',
       },

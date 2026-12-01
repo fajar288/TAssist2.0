@@ -8,6 +8,7 @@ import 'package:tassist/theme/app_theme.dart';
 import 'package:tassist/widgets/app_empty_state_widget.dart';
 import 'package:tassist/widgets/app_error_widget.dart';
 import 'package:tassist/widgets/app_loading_widget.dart';
+import 'package:tassist/widgets/app_snackbars.dart';
 import 'package:tassist/widgets/custom_bottom_nav.dart';
 import 'package:tassist/widgets/custom_meeting_card.dart';
 import 'package:tassist/widgets/offline_banner.dart';
@@ -222,6 +223,29 @@ class _ScheduleListScreenState extends State<ScheduleListScreen> {
                   ],
                 ),
               ),
+              IconButton(
+                tooltip: 'Ajukan Jadwal ke Mahasiswa',
+                style: IconButton.styleFrom(
+                  backgroundColor: AppTheme.glassSurfaceOnDark,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(44, 44),
+                  fixedSize: const Size(44, 44),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                    side: BorderSide(
+                      color: AppTheme.glassBorderOnDark,
+                      width: 1,
+                    ),
+                  ),
+                ),
+                onPressed: _showProposeScheduleSheet,
+                icon: const Icon(
+                  Icons.add_outlined,
+                  color: Colors.white,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 8),
               IconButton(
                 tooltip: 'Atur Ketersediaan',
                 style: IconButton.styleFrom(
@@ -448,6 +472,278 @@ class _ScheduleListScreenState extends State<ScheduleListScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _showProposeScheduleSheet() async {
+    if (_isOfflineMode) {
+      AppSnackBars.info(
+        context,
+        'Mode offline: pengajuan jadwal membutuhkan koneksi internet.',
+      );
+      return;
+    }
+
+    List<StudentModel> activeStudents = [];
+    try {
+      final rows = await _dosenService.getMahasiswaBimbinganList(
+        status: 'aktif',
+        perPage: 50,
+      );
+      activeStudents = rows.map(StudentModel.fromBimbinganJson).toList();
+    } catch (e) {
+      if (!mounted) return;
+      AppSnackBars.error(
+        context,
+        'Gagal memuat daftar mahasiswa aktif: ${e.toString().replaceFirst('Exception: ', '')}',
+      );
+      return;
+    }
+
+    if (!mounted) return;
+    if (activeStudents.isEmpty) {
+      AppSnackBars.info(context, 'Belum ada mahasiswa bimbingan aktif.');
+      return;
+    }
+
+    int? selectedBimbinganId = activeStudents.first.bimbinganIdAsInt;
+    DateTime selectedDate = DateTime.now().add(const Duration(days: 1));
+    TimeOfDay startTime = const TimeOfDay(hour: 9, minute: 0);
+    TimeOfDay endTime = const TimeOfDay(hour: 10, minute: 0);
+    String selectedMode = 'online';
+    final catatanController = TextEditingController();
+    bool isSubmitting = false;
+
+    String fmtTime(TimeOfDay t) =>
+        '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+    String fmtDate(DateTime d) =>
+        '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            return Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(sheetCtx).viewInsets.bottom,
+              ),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                decoration: BoxDecoration(
+                  color: AppTheme.surfaceOf(ctx),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(AppTheme.radiusXl),
+                  ),
+                ),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 40,
+                          height: 4,
+                          margin: const EdgeInsets.only(bottom: 14),
+                          decoration: BoxDecoration(
+                            color: AppTheme.cardBorderOf(ctx),
+                            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                          ),
+                        ),
+                      ),
+                      const Text(
+                        'Ajukan Jadwal Bimbingan',
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 14),
+                      DropdownButtonFormField<int>(
+                        initialValue: selectedBimbinganId,
+                        isExpanded: true,
+                        decoration: InputDecoration(
+                          labelText: 'Mahasiswa Bimbingan',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                          ),
+                        ),
+                        items: activeStudents
+                            .where((s) => s.bimbinganIdAsInt != null)
+                            .map(
+                              (s) => DropdownMenuItem<int>(
+                                value: s.bimbinganIdAsInt,
+                                child: Text(
+                                  '${s.name} (${s.nim})',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (val) =>
+                            setSheetState(() => selectedBimbinganId = val),
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          final now = DateTime.now();
+                          final picked = await showDatePicker(
+                            context: ctx,
+                            initialDate: selectedDate,
+                            firstDate: DateTime(now.year, now.month, now.day),
+                            lastDate: DateTime(now.year + 2),
+                          );
+                          if (picked != null) {
+                            setSheetState(() => selectedDate = picked);
+                          }
+                        },
+                        icon: const Icon(Icons.calendar_today_outlined, size: 18),
+                        label: Text('Tanggal: ${fmtDate(selectedDate)}'),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () async {
+                                final picked = await showTimePicker(
+                                  context: ctx,
+                                  initialTime: startTime,
+                                );
+                                if (picked != null) {
+                                  setSheetState(() => startTime = picked);
+                                }
+                              },
+                              icon: const Icon(Icons.schedule_outlined, size: 18),
+                              label: Text('Mulai: ${fmtTime(startTime)}'),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () async {
+                                final picked = await showTimePicker(
+                                  context: ctx,
+                                  initialTime: endTime,
+                                );
+                                if (picked != null) {
+                                  setSheetState(() => endTime = picked);
+                                }
+                              },
+                              icon: const Icon(Icons.schedule_outlined, size: 18),
+                              label: Text('Selesai: ${fmtTime(endTime)}'),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: ChoiceChip(
+                              label: const Center(child: Text('Daring')),
+                              selected: selectedMode == 'online',
+                              onSelected: (v) {
+                                if (v) setSheetState(() => selectedMode = 'online');
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: ChoiceChip(
+                              label: const Center(child: Text('Tatap Muka')),
+                              selected: selectedMode == 'offline',
+                              onSelected: (v) {
+                                if (v) setSheetState(() => selectedMode = 'offline');
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: catatanController,
+                        maxLines: 2,
+                        maxLength: 500,
+                        decoration: InputDecoration(
+                          labelText: 'Catatan / Agenda (opsional)',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      ElevatedButton(
+                        onPressed: isSubmitting
+                            ? null
+                            : () async {
+                                if (selectedBimbinganId == null) return;
+                                final startMin = startTime.hour * 60 + startTime.minute;
+                                final endMin = endTime.hour * 60 + endTime.minute;
+                                if (startMin >= endMin) {
+                                  AppSnackBars.error(
+                                    context,
+                                    'Jam selesai harus lebih akhir dari jam mulai.',
+                                  );
+                                  return;
+                                }
+
+                                setSheetState(() => isSubmitting = true);
+                                try {
+                                  await _dosenService.proposeJadwal(
+                                    bimbinganId: selectedBimbinganId!,
+                                    tanggal: fmtDate(selectedDate),
+                                    waktuMulai: fmtTime(startTime),
+                                    waktuSelesai: fmtTime(endTime),
+                                    mode: selectedMode,
+                                    catatan: catatanController.text,
+                                  );
+                                  if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                                  if (!mounted) return;
+                                  AppSnackBars.success(
+                                    context,
+                                    'Jadwal bimbingan berhasil diajukan ke mahasiswa.',
+                                  );
+                                  _loadJadwal();
+                                } catch (e) {
+                                  if (!mounted) return;
+                                  setSheetState(() => isSubmitting = false);
+                                  AppSnackBars.error(
+                                    context,
+                                    e.toString().replaceFirst('Exception: ', ''),
+                                  );
+                                }
+                              },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.primary,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                          ),
+                        ),
+                        child: isSubmitting
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Text('Kirim Jadwal'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    catatanController.dispose();
   }
 
   Future<void> _openDetail(BuildContext context, MeetingRequest request) async {

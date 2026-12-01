@@ -20,6 +20,8 @@ class _DosenEditProfilePageState extends State<DosenEditProfilePage> {
   late TextEditingController _nameController;
   late TextEditingController _emailController;
   late TextEditingController _kuotaController;
+  late TextEditingController _bidangKeahlianController;
+  late TextEditingController _profilSingkatController;
   late TextEditingController _passwordController;
   late TextEditingController _passwordConfirmController;
 
@@ -32,12 +34,16 @@ class _DosenEditProfilePageState extends State<DosenEditProfilePage> {
     _nameController = TextEditingController(text: widget.initialProfile['nama'] ?? '');
     _emailController = TextEditingController(text: widget.initialProfile['email'] ?? '');
     _kuotaController = TextEditingController(text: widget.initialProfile['kuota_bimbingan']?.toString() ?? '0');
+    _bidangKeahlianController = TextEditingController(text: widget.initialProfile['bidang_keahlian']?.toString() ?? '');
+    _profilSingkatController = TextEditingController(text: widget.initialProfile['profil_singkat']?.toString() ?? '');
     _passwordController = TextEditingController();
     _passwordConfirmController = TextEditingController();
 
     // Listener untuk mengecek perubahan setiap kali user mengetik
     _nameController.addListener(_checkChanges);
     _kuotaController.addListener(_checkChanges);
+    _bidangKeahlianController.addListener(_checkChanges);
+    _profilSingkatController.addListener(_checkChanges);
     _passwordController.addListener(_checkChanges);
     _passwordConfirmController.addListener(_checkChanges);
   }
@@ -47,6 +53,8 @@ class _DosenEditProfilePageState extends State<DosenEditProfilePage> {
     _nameController.dispose();
     _emailController.dispose();
     _kuotaController.dispose();
+    _bidangKeahlianController.dispose();
+    _profilSingkatController.dispose();
     _passwordController.dispose();
     _passwordConfirmController.dispose();
     super.dispose();
@@ -60,10 +68,17 @@ class _DosenEditProfilePageState extends State<DosenEditProfilePage> {
   bool get _hasChanges {
     final bool nameChanged = _nameController.text != (widget.initialProfile['nama'] ?? '');
     final bool kuotaChanged = _kuotaController.text != (widget.initialProfile['kuota_bimbingan']?.toString() ?? '0');
+    final bool bidangChanged = _bidangKeahlianController.text != (widget.initialProfile['bidang_keahlian']?.toString() ?? '');
+    final bool profilChanged = _profilSingkatController.text != (widget.initialProfile['profil_singkat']?.toString() ?? '');
     final bool passwordFilled = _passwordController.text.isNotEmpty;
     final bool photoChanged = _selectedPhoto != null;
 
-    return nameChanged || kuotaChanged || passwordFilled || photoChanged;
+    return nameChanged ||
+        kuotaChanged ||
+        bidangChanged ||
+        profilChanged ||
+        passwordFilled ||
+        photoChanged;
   }
 
   Future<void> _pickPhoto() async {
@@ -95,6 +110,8 @@ class _DosenEditProfilePageState extends State<DosenEditProfilePage> {
       await _dosenService.updateProfile(
         nama: _nameController.text,
         kuotaBimbingan: _kuotaController.text,
+        bidangKeahlian: _bidangKeahlianController.text,
+        profilSingkat: _profilSingkatController.text,
         password: _passwordController.text,
         passwordConfirmation: _passwordConfirmController.text,
         avatarFile: _selectedPhoto,
@@ -210,6 +227,12 @@ class _DosenEditProfilePageState extends State<DosenEditProfilePage> {
             const SizedBox(height: 16),
             
             _buildTextField('Kuota Bimbingan', _kuotaController, Icons.people_outline, isNumeric: true),
+            const SizedBox(height: 16),
+
+            _buildTextField('Bidang Keahlian', _bidangKeahlianController, Icons.science_outlined),
+            const SizedBox(height: 16),
+
+            _buildTextField('Profil Singkat', _profilSingkatController, Icons.description_outlined, maxLines: 4),
             const SizedBox(height: 32),
             
             Align(
@@ -248,7 +271,7 @@ class _DosenEditProfilePageState extends State<DosenEditProfilePage> {
     );
   }
 
-  Widget _buildTextField(String label, TextEditingController controller, IconData icon, {bool isReadOnly = false, bool isPassword = false, bool isNumeric = false}) {
+  Widget _buildTextField(String label, TextEditingController controller, IconData icon, {bool isReadOnly = false, bool isPassword = false, bool isNumeric = false, int maxLines = 1}) {
     final textPrimary = AppTheme.textPrimaryOf(context);
     final textSecondary = AppTheme.textSecondaryOf(context);
     final textMuted = AppTheme.textMutedOf(context);
@@ -263,13 +286,16 @@ class _DosenEditProfilePageState extends State<DosenEditProfilePage> {
           controller: controller,
           readOnly: isReadOnly,
           obscureText: isPassword,
-          keyboardType: isNumeric ? TextInputType.number : TextInputType.text,
+          maxLines: isPassword ? 1 : maxLines,
+          keyboardType: isNumeric
+              ? TextInputType.number
+              : (maxLines > 1 ? TextInputType.multiline : TextInputType.text),
           style: TextStyle(color: isReadOnly ? textMuted : textPrimary),
           decoration: InputDecoration(
             prefixIcon: Icon(icon, color: textMuted, size: 20),
             filled: true,
             fillColor: isReadOnly ? AppTheme.backgroundOf(context) : AppTheme.surfaceOf(context),
-            contentPadding: const EdgeInsets.symmetric(vertical: 16),
+            contentPadding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(AppTheme.radiusMd),
               borderSide: BorderSide(color: border),

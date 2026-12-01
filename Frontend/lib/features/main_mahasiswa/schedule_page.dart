@@ -1070,6 +1070,11 @@ class _SchedulePageState extends State<SchedulePage> {
     final selesai = schedule['waktu_selesai']?.toString();
     final status = schedule['status_konfirmasi']?.toString();
     final mode = schedule['mode']?.toString() ?? '-';
+    final pengaju = schedule['pengaju'] is Map
+        ? Map<String, dynamic>.from(schedule['pengaju'])
+        : <String, dynamic>{};
+    final needsStudentAction = status?.toLowerCase() == 'menunggu' &&
+        pengaju['role']?.toString().toLowerCase() == 'dosen';
 
     return Material(
       color: Colors.transparent,
@@ -1111,13 +1116,19 @@ class _SchedulePageState extends State<SchedulePage> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      '$mode dengan $dosenName',
+                      needsStudentAction
+                          ? '$mode • Diajukan oleh $dosenName (Ketuk untuk konfirmasi)'
+                          : '$mode dengan $dosenName',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: AppTheme.textSecondaryOf(context),
+                        color: needsStudentAction
+                            ? AppTheme.pending
+                            : AppTheme.textSecondaryOf(context),
                         fontSize: 12,
-                        fontWeight: FontWeight.w400,
+                        fontWeight: needsStudentAction
+                            ? FontWeight.w600
+                            : FontWeight.w400,
                       ),
                     ),
                   ],
@@ -1153,7 +1164,11 @@ class _SchedulePageState extends State<SchedulePage> {
     final dosen = schedule['dosen'] is Map
         ? Map<String, dynamic>.from(schedule['dosen'])
         : <String, dynamic>{};
+    final pengaju = schedule['pengaju'] is Map
+        ? Map<String, dynamic>.from(schedule['pengaju'])
+        : <String, dynamic>{};
 
+    final jadwalId = int.tryParse(schedule['jadwal_id']?.toString() ?? '');
     final dosenName = dosen['nama']?.toString() ?? '-';
     final tanggal = schedule['tanggal']?.toString();
     final mulai = schedule['waktu_mulai']?.toString();
@@ -1161,60 +1176,154 @@ class _SchedulePageState extends State<SchedulePage> {
     final mode = schedule['mode']?.toString() ?? '-';
     final status = schedule['status_konfirmasi']?.toString();
     final catatan = schedule['catatan']?.toString();
+    final canRespond = jadwalId != null &&
+        status?.toLowerCase() == 'menunggu' &&
+        pengaju['role']?.toString().toLowerCase() == 'dosen';
 
-    showModalBottomSheet(
+    bool isSubmitting = false;
+
+    showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusLg)),
       ),
-      builder: (context) {
-        return Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'Detail Jadwal Bimbingan',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-              ),
-              const Divider(),
-              ListTile(
-                leading: const Icon(Icons.info_outline),
-                title: const Text('Waktu Pelaksanaan'),
-                subtitle: Text(
-                  '${_formatDisplayDate(tanggal)}, ${_formatDisplayTime(mulai)} - ${_formatDisplayTime(selesai)}',
-                ),
-              ),
-              ListTile(
-                leading: const Icon(Icons.person_outline),
-                title: Text(dosenName),
-                subtitle: Text('Mode: $mode • Status: ${_formatStatus(status)}'),
-              ),
-              if (catatan != null && catatan.isNotEmpty)
-                ListTile(
-                  leading: const Icon(Icons.notes_outlined),
-                  title: const Text('Catatan'),
-                  subtitle: Text(catatan),
-                ),
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () => Navigator.pop(context),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.primary,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            Future<void> respond(String newStatus) async {
+              if (_isOfflineMode) {
+                AppSnackBars.info(
+                  this.context,
+                  'Mode offline: konfirmasi jadwal membutuhkan koneksi internet.',
+                );
+                return;
+              }
+              setSheetState(() => isSubmitting = true);
+              try {
+                await _mahasiswaService.konfirmasiJadwal(
+                  jadwalId!,
+                  statusKonfirmasi: newStatus,
+                );
+                if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                if (!mounted) return;
+                AppSnackBars.success(
+                  this.context,
+                  newStatus == 'dikonfirmasi'
+                      ? 'Jadwal bimbingan berhasil dikonfirmasi.'
+                      : 'Jadwal bimbingan ditolak.',
+                );
+                _loadScheduleData();
+              } catch (e) {
+                if (!mounted) return;
+                setSheetState(() => isSubmitting = false);
+                AppSnackBars.error(
+                  this.context,
+                  e.toString().replaceFirst('Exception: ', ''),
+                );
+              }
+            }
+
+            return Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Detail Jadwal Bimbingan',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                  ),
+                  const Divider(),
+                  ListTile(
+                    leading: const Icon(Icons.info_outline),
+                    title: const Text('Waktu Pelaksanaan'),
+                    subtitle: Text(
+                      '${_formatDisplayDate(tanggal)}, ${_formatDisplayTime(mulai)} - ${_formatDisplayTime(selesai)}',
                     ),
                   ),
-                  child: const Text(
-                    'Tutup',
-                    style: TextStyle(color: Colors.white),
+                  ListTile(
+                    leading: const Icon(Icons.person_outline),
+                    title: Text(dosenName),
+                    subtitle: Text('Mode: $mode • Status: ${_formatStatus(status)}'),
                   ),
-                ),
+                  if (catatan != null && catatan.isNotEmpty)
+                    ListTile(
+                      leading: const Icon(Icons.notes_outlined),
+                      title: const Text('Catatan'),
+                      subtitle: Text(catatan),
+                    ),
+                  const SizedBox(height: 8),
+                  if (canRespond) ...[
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: isSubmitting ? null : () => respond('ditolak'),
+                            icon: const Icon(Icons.close_outlined, size: 18),
+                            label: const Text('Tolak'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppTheme.declined,
+                              side: const BorderSide(color: AppTheme.declined),
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            onPressed:
+                                isSubmitting ? null : () => respond('dikonfirmasi'),
+                            icon: isSubmitting
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Icon(Icons.check_outlined, size: 18),
+                            label: const Text(
+                              'Terima',
+                              style: TextStyle(color: Colors.white),
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppTheme.accepted,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                  ] else
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: () => Navigator.pop(sheetCtx),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.primary,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                          ),
+                        ),
+                        child: const Text(
+                          'Tutup',
+                          style: TextStyle(color: Colors.white),
+                        ),
+                      ),
+                    ),
+                ],
               ),
-            ],
-          ),
+            );
+          },
         );
       },
     );
