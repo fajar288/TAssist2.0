@@ -111,4 +111,76 @@ class JadwalBimbinganController extends Controller
 
         return $this->successResponse('Daftar jadwal bimbingan berhasil diambil', $data);
     }
+
+    // PUT /api/v1/mahasiswa/jadwal/{id}/konfirmasi — Mahasiswa konfirmasi jadwal dari dosen (T-91)
+    public function konfirmasi(Request $request, int $id): JsonResponse
+    {
+        $request->validate([
+            'status_konfirmasi' => 'required|in:dikonfirmasi,ditolak',
+            'mode'              => 'nullable|in:online,offline',
+            'catatan'           => 'nullable|string|max:500',
+        ]);
+
+        $mahasiswa = $request->user()->mahasiswa;
+
+        if (!$mahasiswa) {
+            return $this->errorResponse('Data mahasiswa tidak ditemukan.', null, 404);
+        }
+
+        $jadwal = JadwalBimbingan::with(['bimbingan.dosen.user', 'bimbingan.mahasiswa.user'])
+            ->whereHas('bimbingan', fn($q) => $q->where('mahasiswa_id', $mahasiswa->mahasiswa_id))
+            ->findOrFail($id);
+
+        if (!$jadwal->bimbingan->isAktif()) {
+            return $this->errorResponse(
+                'Bimbingan tidak aktif. Jadwal tidak dapat dikonfirmasi.',
+                null,
+                422
+            );
+        }
+
+        if ($jadwal->status_konfirmasi !== 'menunggu') {
+            return $this->errorResponse(
+                'Jadwal ini sudah dikonfirmasi sebelumnya.',
+                null,
+                422
+            );
+        }
+
+        if ((int) $jadwal->pengaju_user_id === (int) $request->user()->user_id) {
+            return $this->errorResponse(
+                'Anda tidak dapat mengkonfirmasi jadwal yang Anda ajukan sendiri.',
+                null,
+                422
+            );
+        }
+
+        $jadwal->update([
+            'status_konfirmasi' => $request->status_konfirmasi,
+            'mode'              => $request->mode ?? $jadwal->mode,
+            'catatan'           => $request->catatan ?? $jadwal->catatan,
+        ]);
+
+        $statusPesan = $request->status_konfirmasi === 'dikonfirmasi' ? 'dikonfirmasi' : 'ditolak';
+        $dosenUserId = $jadwal->bimbingan->dosen->user_id;
+
+        NotifikasiService::kirim(
+            userId   : $dosenUserId,
+            tipe     : 'konfirmasi_jadwal',
+            judul    : 'Konfirmasi Jadwal Bimbingan',
+            pesan    : "Mahasiswa {$request->user()->nama} telah {$statusPesan} jadwal bimbingan pada {$jadwal->tanggal->format('Y-m-d')} pukul {$jadwal->waktu_mulai}.",
+            refTabel : 'jadwal_bimbingan',
+            refId    : $jadwal->jadwal_id
+        );
+
+        return $this->successResponse("Jadwal bimbingan berhasil {$statusPesan}", [
+            'jadwal_id'         => $jadwal->jadwal_id,
+            'tanggal'           => $jadwal->tanggal->format('Y-m-d'),
+            'waktu_mulai'       => $jadwal->waktu_mulai,
+            'waktu_selesai'     => $jadwal->waktu_selesai,
+            'mode'              => $jadwal->mode,
+            'status_konfirmasi' => $jadwal->status_konfirmasi,
+            'catatan'           => $jadwal->catatan,
+        ]);
+    }
 }

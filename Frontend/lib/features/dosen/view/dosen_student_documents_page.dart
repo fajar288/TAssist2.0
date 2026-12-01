@@ -85,6 +85,19 @@ class _DosenStudentDocumentsPageState extends State<DosenStudentDocumentsPage> {
     return cleanName.substring(dotIndex + 1).toLowerCase();
   }
 
+  String _versionExtension(Map<String, dynamic> version) {
+    final ext = version['file_extension']?.toString().trim().toLowerCase() ?? '';
+    if (ext.isNotEmpty) return ext;
+    final fileName = version['file_name']?.toString() ?? '';
+    if (fileName.isNotEmpty) return _fileExtension(fileName);
+    return _fileExtension(version['file_url']?.toString() ?? '');
+  }
+
+  bool _isPdfVersion(Map<String, dynamic> version) {
+    if (version['is_pdf'] is bool) return version['is_pdf'] as bool;
+    return _versionExtension(version) == 'pdf';
+  }
+
   IconData _documentIcon(String extension) {
     switch (extension.toLowerCase()) {
       case 'pdf':
@@ -385,7 +398,10 @@ class _DosenStudentDocumentsPageState extends State<DosenStudentDocumentsPage> {
                         : ListView.builder(
                             itemCount: versions.length,
                             itemBuilder: (context, index) {
-                              return _buildVersionItem(versions[index]);
+                              return _buildVersionItem(
+                                versions[index],
+                                parentDokumenId: dokumenId,
+                              );
                             },
                           ),
                   ),
@@ -398,8 +414,14 @@ class _DosenStudentDocumentsPageState extends State<DosenStudentDocumentsPage> {
     );
   }
 
-  Widget _buildVersionItem(Map<String, dynamic> version) {
+  Widget _buildVersionItem(
+    Map<String, dynamic> version, {
+    int? parentDokumenId,
+  }) {
     final status = version['status_versi']?.toString();
+    final isPdf = _isPdfVersion(version);
+    final resolvedDokumenId =
+        int.tryParse(version['dokumen_id']?.toString() ?? '') ?? parentDokumenId;
     final feedbackRaw = version['feedback'];
     final feedback = feedbackRaw is List
         ? feedbackRaw
@@ -484,29 +506,39 @@ class _DosenStudentDocumentsPageState extends State<DosenStudentDocumentsPage> {
           Row(
             children: [
               Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: () {
-                    final versiId = int.tryParse(version['versi_id']?.toString() ?? '');
-                    if (versiId == null) return;
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => AnnotationViewerPage(
-                          versiId: versiId,
-                          dokumenId: int.tryParse(version['dokumen_id']?.toString() ?? ''),
-                          documentTitle: 'Versi ${version['nomor_versi'] ?? ''}',
-                          isDosen: true,
-                        ),
+                child: Tooltip(
+                  message: isPdf
+                      ? 'Buka penampil & anotasi PDF'
+                      : 'Anotasi PDF hanya mendukung file berformat .pdf. Gunakan Masukan untuk file ini.',
+                  child: ElevatedButton.icon(
+                    onPressed: isPdf
+                        ? () {
+                            final versiId =
+                                int.tryParse(version['versi_id']?.toString() ?? '');
+                            if (versiId == null) return;
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => AnnotationViewerPage(
+                                  versiId: versiId,
+                                  dokumenId: resolvedDokumenId,
+                                  documentTitle: 'Versi ${version['nomor_versi'] ?? ''}',
+                                  isDosen: true,
+                                ),
+                              ),
+                            );
+                          }
+                        : null,
+                    icon: const Icon(Icons.edit_note_outlined, size: 18),
+                    label: const Text('Anotasi PDF'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.primary,
+                      foregroundColor: Colors.white,
+                      disabledBackgroundColor: AppTheme.cardBorderOf(context),
+                      disabledForegroundColor: AppTheme.textMutedOf(context),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                       ),
-                    );
-                  },
-                  icon: const Icon(Icons.edit_note_outlined, size: 18),
-                  label: const Text('Anotasi PDF'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.primary,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                     ),
                   ),
                 ),
@@ -526,6 +558,17 @@ class _DosenStudentDocumentsPageState extends State<DosenStudentDocumentsPage> {
               ),
             ],
           ),
+          if (!isPdf) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Format non-PDF tidak mendukung anotasi inline. Gunakan tombol Masukan untuk memberi feedback.',
+              style: TextStyle(
+                color: AppTheme.textMutedOf(context),
+                fontSize: 11.5,
+                fontStyle: FontStyle.italic,
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -559,8 +602,7 @@ class _DosenStudentDocumentsPageState extends State<DosenStudentDocumentsPage> {
         ? Map<String, dynamic>.from(document['versi_terbaru'])
         : <String, dynamic>{};
 
-    final fileUrl = latestVersion['file_url']?.toString() ?? '';
-    final extension = _fileExtension(fileUrl);
+    final extension = _versionExtension(latestVersion);
     final status = latestVersion['status_versi']?.toString();
     final versionNumber = latestVersion['nomor_versi']?.toString();
 

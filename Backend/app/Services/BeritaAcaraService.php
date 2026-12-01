@@ -108,7 +108,7 @@ class BeritaAcaraService
             $checklist = $progresAktif->checklistProgress()
                 ->get()
                 ->map(fn ($c) => [
-                    'tugas'      => $c->nama_tugas ?? $c->kegiatan ?? 'Tugas',
+                    'tugas'      => $c->nama_item ?? 'Tugas',
                     'is_selesai' => (bool)($c->is_selesai ?? false),
                 ])
                 ->toArray();
@@ -119,7 +119,7 @@ class BeritaAcaraService
                 'mahasiswa_id' => $mhs?->mahasiswa_id,
                 'nama'         => $mhs?->user?->nama ?? 'Mahasiswa',
                 'nim'          => $mhs?->nim ?? '-',
-                'program_studi'=> $mhs?->program_studi ?? 'Teknik Informatika',
+                'program_studi'=> $mhs?->prodi ?? 'Teknik Informatika',
             ],
             'dosen' => [
                 'dosen_id'        => $dsn?->dosen_id,
@@ -129,7 +129,7 @@ class BeritaAcaraService
             ],
             'supervisi' => [
                 'bimbingan_id'   => $bimbingan->bimbingan_id,
-                'judul_ta'       => $permohonan?->judul_ta ?? 'Tugas Akhir',
+                'judul_ta'       => $mhs?->judul_ta ?: ($permohonan?->topik_ta ?? 'Tugas Akhir'),
                 'tanggal_mulai'  => $bimbingan->tanggal_mulai?->format('Y-m-d'),
                 'tanggal_selesai'=> $bimbingan->tanggal_selesai?->format('Y-m-d'),
                 'status'         => $bimbingan->status_bimbingan,
@@ -173,7 +173,15 @@ class BeritaAcaraService
         $signatureBase64 = null;
         if ($ba->tanda_tangan_path && Storage::exists($ba->tanda_tangan_path)) {
             $rawImg = Storage::get($ba->tanda_tangan_path);
-            $mime = 'image/png';
+            $mime = Storage::mimeType($ba->tanda_tangan_path);
+            if (! $mime && function_exists('finfo_open')) {
+                $finfo = finfo_open(FILEINFO_MIME_TYPE);
+                if ($finfo !== false) {
+                    $mime = finfo_buffer($finfo, $rawImg) ?: null;
+                    finfo_close($finfo);
+                }
+            }
+            $mime = $mime ?: 'image/png';
             $signatureBase64 = 'data:' . $mime . ';base64,' . base64_encode($rawImg);
         }
 

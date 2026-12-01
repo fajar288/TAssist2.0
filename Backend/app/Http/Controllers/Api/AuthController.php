@@ -66,7 +66,8 @@ class AuthController extends Controller
 
         } catch (\Exception $e) {
             DB::rollBack();
-            return $this->errorResponse('Registrasi gagal: ' . $e->getMessage(), null, 500);
+            report($e);
+            return $this->errorResponse('Registrasi gagal. Silakan coba lagi.', null, 500);
         }
     }
 
@@ -111,7 +112,8 @@ class AuthController extends Controller
 
         } catch (\Exception $e) {
             DB::rollBack();
-            return $this->errorResponse('Registrasi gagal: ' . $e->getMessage(), null, 500);
+            report($e);
+            return $this->errorResponse('Registrasi gagal. Silakan coba lagi.', null, 500);
         }
     }
 
@@ -269,7 +271,8 @@ class AuthController extends Controller
             ]);
 
         } catch (Throwable $e) {
-            return $this->errorResponse('Login Google gagal: ' . $e->getMessage(), null, 500);
+            report($e);
+            return $this->errorResponse('Login Google gagal. Silakan coba lagi.', null, 500);
         }
     }
 

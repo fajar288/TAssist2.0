@@ -9,14 +9,18 @@ use App\Models\Bimbingan;
 use App\Models\FeedbackDokumen;
 use App\Models\VersiDokumen;
 use App\Services\NotifikasiService;
+use App\Services\SignedUrlService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 
 class FeedbackDokumenController extends Controller
 {
     use ApiResponse;
+
+    public function __construct(private SignedUrlService $signedUrls)
+    {
+    }
 
     // POST /api/dosen/feedback
     public function store(FeedbackDokumenRequest $request): JsonResponse
@@ -40,6 +44,14 @@ class FeedbackDokumenController extends Controller
         if ($bimbingan->dosen_id !== $dosen->dosen_id) {
             return $this->forbiddenResponse(
                 'Anda hanya dapat memberi feedback pada dokumen mahasiswa bimbingan Anda.'
+            );
+        }
+
+        if (!$bimbingan->isAktif()) {
+            return $this->errorResponse(
+                'Bimbingan tidak aktif. Tidak dapat mengirim feedback dokumen.',
+                null,
+                422
             );
         }
 
@@ -70,10 +82,13 @@ class FeedbackDokumenController extends Controller
             'posisi_anotasi' => $feedback->posisi_anotasi,
             'created_at'     => $feedback->created_at->format('Y-m-d H:i:s'),
             'dokumen'        => [
-                'dokumen_id'    => $versi->dokumen->dokumen_id,
-                'judul_dokumen' => $versi->dokumen->judul_dokumen,
-                'nomor_versi'   => $versi->nomor_versi,
-                'file_url'      => Storage::url($versi->file_url_or_path),
+                'dokumen_id'     => $versi->dokumen->dokumen_id,
+                'judul_dokumen'  => $versi->dokumen->judul_dokumen,
+                'nomor_versi'    => $versi->nomor_versi,
+                'file_name'      => $versi->fileName(),
+                'file_extension' => $versi->fileExtension(),
+                'is_pdf'         => $versi->isPdf(),
+                'file_url'       => $this->signedUrls->fileUrl($versi->versi_id),
             ],
             'mahasiswa'      => [
                 'nama' => $mahasiswa->user->nama,
@@ -105,10 +120,13 @@ class FeedbackDokumenController extends Controller
             'posisi_anotasi' => $f->posisi_anotasi,
             'created_at'     => $f->created_at->format('Y-m-d H:i:s'),
             'dokumen'        => [
-                'dokumen_id'    => $f->versiDokumen->dokumen->dokumen_id,
-                'judul_dokumen' => $f->versiDokumen->dokumen->judul_dokumen,
-                'nomor_versi'   => $f->versiDokumen->nomor_versi,
-                'file_url'      => Storage::url($f->versiDokumen->file_url_or_path),
+                'dokumen_id'     => $f->versiDokumen->dokumen->dokumen_id,
+                'judul_dokumen'  => $f->versiDokumen->dokumen->judul_dokumen,
+                'nomor_versi'    => $f->versiDokumen->nomor_versi,
+                'file_name'      => $f->versiDokumen->fileName(),
+                'file_extension' => $f->versiDokumen->fileExtension(),
+                'is_pdf'         => $f->versiDokumen->isPdf(),
+                'file_url'       => $this->signedUrls->fileUrl($f->versiDokumen->versi_id),
             ],
             'mahasiswa'      => [
                 'nama' => $f->versiDokumen->dokumen->bimbingan->mahasiswa->user->nama,

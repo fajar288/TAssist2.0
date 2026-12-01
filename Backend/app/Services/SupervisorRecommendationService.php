@@ -142,11 +142,16 @@ class SupervisorRecommendationService
                 matchedHistoryCount: $matchedHistoryCount,
             );
 
+            $rawAvatar = $dosen->user?->avatar;
+            $avatarUrl = $rawAvatar
+                ? (preg_match('/^https?:\/\//i', $rawAvatar) ? $rawAvatar : Storage::url($rawAvatar))
+                : null;
+
             $ranked[] = [
                 'dosen_id'        => $dosen->dosen_id,
                 'nama'            => $dosen->user->nama ?? '-',
                 'email'           => $dosen->user->email ?? null,
-                'avatar'          => $dosen->user?->avatar ? Storage::url($dosen->user->avatar) : null,
+                'avatar'          => $avatarUrl,
                 'nid'             => $dosen->nid,
                 'bidang_keahlian' => $dosen->bidang_keahlian,
                 'kuota_bimbingan' => $doc['kuota_bimbingan'],

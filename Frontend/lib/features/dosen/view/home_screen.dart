@@ -4,6 +4,7 @@ import 'package:tassist/core/offline_fetch.dart';
 import 'package:tassist/features/dosen/data/dosen_service.dart';
 
 import 'package:tassist/app/app.dart';
+import 'package:tassist/features/auth/data/auth_service.dart';
 import 'package:tassist/features/notifikasi/widgets/notifikasi_bell_button.dart';
 import 'dosen_edit_profile_page.dart';
 import 'package:tassist/model/models.dart';
@@ -130,8 +131,13 @@ class _HomeScreenState extends State<HomeScreen> {
     return _requests.where((r) => r.status == status).length;
   }
 
-  void _logout() {
-    Navigator.of(context).pushReplacementNamed('/');
+  Future<void> _logout() async {
+    await AuthService().logout();
+    if (!mounted) return;
+    Navigator.of(context).pushNamedAndRemoveUntil(
+      TAssistApp.loginRoute,
+      (_) => false,
+    );
   }
 
   @override
@@ -238,14 +244,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
     if (data is Map<String, dynamic>) {
       final rawUser = data['user'];
-      final rawProfile = data['profile'];
+      final rawProfile = data['dosen'] ?? data['profile'];
 
-      if (rawUser is Map<String, dynamic>) {
-        user = rawUser;
+      if (rawUser is Map) {
+        user = Map<String, dynamic>.from(rawUser);
       }
 
-      if (rawProfile is Map<String, dynamic>) {
-        profile = rawProfile;
+      if (rawProfile is Map) {
+        profile = Map<String, dynamic>.from(rawProfile);
       }
     }
 
@@ -394,6 +400,8 @@ class _HomeScreenState extends State<HomeScreen> {
                               'email': userData['email'] ?? '',
                               'avatar': userData['avatar'],
                               'kuota_bimbingan': dosenData['kuota_bimbingan'] ?? 0,
+                              'bidang_keahlian': dosenData['bidang_keahlian'] ?? '',
+                              'profil_singkat': dosenData['profil_singkat'] ?? '',
                             };
 
                             final result = await Navigator.push(

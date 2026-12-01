@@ -301,6 +301,29 @@ class MahasiswaService {
     return {};
   }
 
+  Future<Map<String, dynamic>> konfirmasiJadwal(
+    int jadwalId, {
+    required String statusKonfirmasi,
+    String? mode,
+    String? catatan,
+  }) async {
+    final decoded = await _client.put(
+      '/mahasiswa/jadwal/$jadwalId/konfirmasi',
+      body: {
+        'status_konfirmasi': statusKonfirmasi,
+        if (mode != null && mode.trim().isNotEmpty) 'mode': mode.trim(),
+        if (catatan != null && catatan.trim().isNotEmpty)
+          'catatan': catatan.trim(),
+      },
+    );
+
+    final data = decoded['data'];
+    if (data is Map<String, dynamic>) {
+      return data;
+    }
+    return {};
+  }
+
   Future<Map<String, dynamic>> getProgres({
     int perPage = 5,
   }) async {

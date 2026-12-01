@@ -196,7 +196,7 @@
 
                             @if($versiTerbaru)
                                 <a
-                                    href="{{ \Illuminate\Support\Facades\Storage::url($versiTerbaru->file_url_or_path) }}"
+                                    href="{{ $signedFileUrls[$versiTerbaru->versi_id] ?? route('dokumen.file', $versiTerbaru->versi_id) }}"
                                     target="_blank"
                                     class="px-4 py-2.5 rounded-2xl border tassist-secondary-btn text-sm font-extrabold text-center"
                                 >

@@ -10,14 +10,18 @@ use App\Models\JadwalBimbingan;
 use App\Models\Notifikasi;
 use App\Models\PermohonanBimbingan;
 use App\Models\ProgresTA;
+use App\Services\SignedUrlService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 
 class AdminMonitoringController extends Controller
 {
     use ApiResponse;
+
+    public function __construct(private SignedUrlService $signedUrls)
+    {
+    }
 
     // GET /api/admin/permohonan
     public function permohonan(Request $request): JsonResponse
@@ -177,10 +181,14 @@ class AdminMonitoringController extends Controller
                 'nama' => $d->bimbingan->dosen->user->nama,
             ],
             'versi_terbaru' => $d->versiTerbaru ? [
-                'nomor_versi' => $d->versiTerbaru->nomor_versi,
-                'status_versi'=> $d->versiTerbaru->status_versi,
-                'file_url'    => Storage::url($d->versiTerbaru->file_url_or_path),
-                'uploaded_at' => $d->versiTerbaru->uploaded_at->format('Y-m-d H:i:s'),
+                'versi_id'       => $d->versiTerbaru->versi_id,
+                'nomor_versi'    => $d->versiTerbaru->nomor_versi,
+                'status_versi'   => $d->versiTerbaru->status_versi,
+                'file_name'      => $d->versiTerbaru->fileName(),
+                'file_extension' => $d->versiTerbaru->fileExtension(),
+                'is_pdf'         => $d->versiTerbaru->isPdf(),
+                'file_url'       => $this->signedUrls->fileUrl($d->versiTerbaru->versi_id),
+                'uploaded_at'    => $d->versiTerbaru->uploaded_at->format('Y-m-d H:i:s'),
             ] : null,
         ]);
 

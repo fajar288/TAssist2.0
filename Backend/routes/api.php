@@ -55,12 +55,16 @@ use App\Http\Controllers\Api\Dosen\DosenAnalyticsController;
 Route::prefix('v1')->group(function () {
 
     // Registrasi
-    Route::post('/register/mahasiswa', [AuthController::class, 'registerMahasiswa']);
-    Route::post('/register/dosen',     [AuthController::class, 'registerDosen']);
+    Route::post('/register/mahasiswa', [AuthController::class, 'registerMahasiswa'])
+        ->middleware('throttle:auth-register');
+    Route::post('/register/dosen',     [AuthController::class, 'registerDosen'])
+        ->middleware('throttle:auth-register');
 
     // Login
-    Route::post('/login', [AuthController::class, 'login']);
-    Route::post('/login/google', [AuthController::class, 'loginGoogle']);
+    Route::post('/login',        [AuthController::class, 'login'])
+        ->middleware('throttle:auth-login');
+    Route::post('/login/google', [AuthController::class, 'loginGoogle'])
+        ->middleware('throttle:auth-login');
 
     // =============================================================
     // AUTHENTICATED ROUTES — Butuh token Sanctum
@@ -143,8 +147,9 @@ Route::prefix('v1')->group(function () {
 
                 // Jadwal bimbingan
                 Route::prefix('jadwal')->group(function () {
-                    Route::post('/', [MahasiswaJadwalController::class, 'ajukan']);
-                    Route::get('/',  [MahasiswaJadwalController::class, 'index']);
+                    Route::post('/',               [MahasiswaJadwalController::class, 'ajukan']);
+                    Route::get('/',                [MahasiswaJadwalController::class, 'index']);
+                    Route::put('/{id}/konfirmasi', [MahasiswaJadwalController::class, 'konfirmasi']);
                 });
 
                 // Feedback dokumen
@@ -252,7 +257,8 @@ Route::prefix('v1')->group(function () {
 
                 // Berita Acara Dosen (T-17, T-18, T-20)
                 Route::post('/bimbingan/{id}/berita-acara', [BeritaAcaraController::class, 'generate']);
-                Route::put('/berita-acara/{id}/approve',   [BeritaAcaraController::class, 'approve']);
+                Route::put('/berita-acara/{id}/approve',   [BeritaAcaraController::class, 'approve'])
+                    ->middleware('throttle:berita-acara-approve');
                 Route::get('/bimbingan/{id}/berita-acara',  [BeritaAcaraController::class, 'listDosen']);
 
                 // Analitik Risiko Dosen (T-26, F-ANL-04)

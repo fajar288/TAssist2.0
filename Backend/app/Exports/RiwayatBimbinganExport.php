@@ -13,6 +13,22 @@ class RiwayatBimbinganExport implements WithMultipleSheets
     {
     }
 
+    /**
+     * Neutralize spreadsheet formula injection (CSV/Excel CWE-1236) on user-controlled strings.
+     */
+    public static function sanitizeCell(mixed $value): mixed
+    {
+        if (! is_string($value) || $value === '') {
+            return $value;
+        }
+
+        if (preg_match('/^[=+\-@\t\r]/', $value) === 1) {
+            return "'" . $value;
+        }
+
+        return $value;
+    }
+
     public function sheets(): array
     {
         return [
@@ -45,12 +61,12 @@ class RiwayatMeetingsSheet implements FromArray, WithHeadings, WithTitle
     public function array(): array
     {
         return array_map(fn ($m) => [
-            $m['tanggal'],
-            $m['waktu_mulai'],
-            $m['waktu_selesai'],
-            $m['mode'],
-            $m['status_konfirmasi'],
-            $m['catatan'],
+            RiwayatBimbinganExport::sanitizeCell($m['tanggal']),
+            RiwayatBimbinganExport::sanitizeCell($m['waktu_mulai']),
+            RiwayatBimbinganExport::sanitizeCell($m['waktu_selesai']),
+            RiwayatBimbinganExport::sanitizeCell($m['mode']),
+            RiwayatBimbinganExport::sanitizeCell($m['status_konfirmasi']),
+            RiwayatBimbinganExport::sanitizeCell($m['catatan']),
         ], $this->meetings);
     }
 }
@@ -74,14 +90,14 @@ class RiwayatDocumentsSheet implements FromArray, WithHeadings, WithTitle
     public function array(): array
     {
         return array_map(fn ($d) => [
-            $d['judul_dokumen'],
-            $d['jenis_dokumen'],
+            RiwayatBimbinganExport::sanitizeCell($d['judul_dokumen']),
+            RiwayatBimbinganExport::sanitizeCell($d['jenis_dokumen']),
             'v' . $d['nomor_versi'],
-            $d['status_versi'],
-            $d['uploaded_at'],
+            RiwayatBimbinganExport::sanitizeCell($d['status_versi']),
+            RiwayatBimbinganExport::sanitizeCell($d['uploaded_at']),
             $d['feedback_count'],
             $d['anotasi_count'],
-            $d['catatan_revisi'],
+            RiwayatBimbinganExport::sanitizeCell($d['catatan_revisi']),
         ], $this->documents);
     }
 }
@@ -111,22 +127,22 @@ class RiwayatProgressSheet implements FromArray, WithHeadings, WithTitle
         foreach ($this->progressHistory as $p) {
             $rows[] = [
                 'Progres',
-                $p['status_progress'],
+                RiwayatBimbinganExport::sanitizeCell($p['status_progress']),
                 $p['persentase'] . '%',
                 $p['is_override'] ? 'Override Manual' : 'Otomatis',
-                $p['updated_at'],
-                $p['catatan'],
+                RiwayatBimbinganExport::sanitizeCell($p['updated_at']),
+                RiwayatBimbinganExport::sanitizeCell($p['catatan']),
             ];
         }
 
         foreach ($this->checklist as $c) {
             $rows[] = [
                 'Checklist',
-                $c['nama_item'],
+                RiwayatBimbinganExport::sanitizeCell($c['nama_item']),
                 'Bobot ' . $c['bobot'],
                 $c['is_selesai'] ? 'Selesai' : 'Belum',
-                $c['tanggal_selesai'],
-                $c['catatan'],
+                RiwayatBimbinganExport::sanitizeCell($c['tanggal_selesai']),
+                RiwayatBimbinganExport::sanitizeCell($c['catatan']),
             ];
         }
 

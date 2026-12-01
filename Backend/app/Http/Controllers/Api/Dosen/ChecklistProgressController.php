@@ -37,6 +37,10 @@ class ChecklistProgressController extends Controller
             ->whereHas('bimbingan', fn ($q) => $q->where('dosen_id', $dosen->dosen_id))
             ->findOrFail($id);
 
+        if (! $progres->bimbingan->isAktif()) {
+            return $this->errorResponse('Bimbingan tidak aktif. Tidak dapat menambahkan checklist.', null, 422);
+        }
+
         $isDone = $request->has('is_selesai')
             ? $request->boolean('is_selesai')
             : $request->boolean('tgl_selesai', false);
@@ -96,6 +100,10 @@ class ChecklistProgressController extends Controller
             )
             ->findOrFail($id);
 
+        if (! $checklist->progresTA->bimbingan->isAktif()) {
+            return $this->errorResponse('Bimbingan tidak aktif. Checklist tidak dapat diperbarui.', null, 422);
+        }
+
         $wasDone = (bool) $checklist->is_selesai;
 
         $hasDoneInput = $request->has('is_selesai') || $request->has('tgl_selesai');
@@ -154,12 +162,16 @@ class ChecklistProgressController extends Controller
             return $this->errorResponse('Data dosen tidak ditemukan.', null, 404);
         }
 
-        $checklist = ChecklistProgress::with('progresTA')
+        $checklist = ChecklistProgress::with('progresTA.bimbingan')
             ->whereHas(
                 'progresTA.bimbingan',
                 fn ($q) => $q->where('dosen_id', $dosen->dosen_id)
             )
             ->findOrFail($id);
+
+        if (! $checklist->progresTA->bimbingan->isAktif()) {
+            return $this->errorResponse('Bimbingan tidak aktif. Checklist tidak dapat dihapus.', null, 422);
+        }
 
         $namaItem = $checklist->nama_item;
         $progres = $checklist->progresTA;

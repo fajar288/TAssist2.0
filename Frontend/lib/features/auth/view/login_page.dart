@@ -178,14 +178,6 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
-  void _showForgotPasswordInfo() {
-    AppSnackBars.info(context, 'Fitur forgot password belum tersedia.');
-  }
-
-  void _goToLearningPage() {
-    Navigator.pushNamed(context, TAssistApp.learningRoute);
-  }
-
   Future<void> _handleGoogleLogin() async {
     if (kIsWeb) {
       return;
@@ -340,31 +332,7 @@ class _LoginPageState extends State<LoginPage> {
                                   ),
                                 ),
 
-                                const SizedBox(height: 8),
-
-                                Align(
-                                  alignment: Alignment.centerRight,
-                                  child: TextButton(
-                                    onPressed: _showForgotPasswordInfo,
-                                    style: TextButton.styleFrom(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 6,
-                                        vertical: 8,
-                                      ),
-                                      minimumSize: const Size(44, 44),
-                                      foregroundColor: primaryNavy,
-                                    ),
-                                    child: const Text(
-                                      'Lupa kata sandi?',
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-
-                                const SizedBox(height: 12),
+                                const SizedBox(height: 20),
 
                                 SizedBox(
                                   width: double.infinity,
@@ -445,14 +413,6 @@ class _LoginPageState extends State<LoginPage> {
                                         'assets/images/google_iconbgnew.png',
                                     onTap: _isLoading ? () {} : _handleGoogleLogin,
                                   ),
-
-                                const SizedBox(height: 12),
-
-                                _socialButton(
-                                  label: 'Portal Learning (Segera hadir)',
-                                  icon: Icons.school_outlined,
-                                  onTap: _goToLearningPage,
-                                ),
                               ],
                             ),
                           ),

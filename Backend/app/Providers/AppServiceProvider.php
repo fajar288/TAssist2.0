@@ -51,5 +51,46 @@ class AppServiceProvider extends ServiceProvider
                 ], 429, $headers);
             });
         });
+
+        // T-112: Auth login brute-force protection
+        RateLimiter::for('auth-login', function (Request $request) {
+            $key = strtolower((string) $request->input('email', '')) . '|' . $request->ip();
+
+            return Limit::perMinute(10)->by($key)->response(function (Request $request, array $headers) {
+                if ($request->expectsJson() || $request->is('api/*')) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Terlalu banyak percobaan login. Silakan coba lagi nanti.',
+                    ], 429, $headers);
+                }
+
+                return back()
+                    ->withErrors(['email' => 'Terlalu banyak percobaan login. Silakan coba lagi beberapa saat.'])
+                    ->withInput($request->only('email'));
+            });
+        });
+
+        // T-112: Registration rate limit
+        RateLimiter::for('auth-register', function (Request $request) {
+            return Limit::perMinute(5)->by($request->ip())->response(function (Request $request, array $headers) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Terlalu banyak percobaan registrasi. Silakan coba lagi nanti.',
+                ], 429, $headers);
+            });
+        });
+
+        // T-112: Berita Acara PIN approval brute-force protection
+        RateLimiter::for('berita-acara-approve', function (Request $request) {
+            $userId = $request->user()?->user_id ?? $request->ip();
+            $baId = (string) ($request->route('id') ?? '0');
+
+            return Limit::perMinute(5)->by($userId . '|' . $baId)->response(function (Request $request, array $headers) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Terlalu banyak percobaan persetujuan Berita Acara. Silakan coba lagi nanti.',
+                ], 429, $headers);
+            });
+        });
     }
 }

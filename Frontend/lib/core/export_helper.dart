@@ -8,9 +8,10 @@ import 'package:tassist/widgets/app_snackbars.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'api_client.dart';
+import 'export_web_helper.dart';
 
 /// Downloads supervision history exports (`GET /{role}/bimbingan/{id}/export?format=pdf|excel`)
-/// with the active Sanctum bearer token (T-41 / F-DOC-07).
+/// with the active Sanctum bearer token (T-41 / F-DOC-07 / T-92).
 class ExportHelper {
   static Future<void> exportBimbinganHistory(
     BuildContext context, {
@@ -29,16 +30,6 @@ class ExportHelper {
     final url =
         '${ApiClient.instance.baseUrl}/$rolePrefix/bimbingan/$bimbinganId/export?format=$format';
 
-    if (kIsWeb) {
-      if (context.mounted) {
-        AppSnackBars.info(
-          context,
-          'Unduh melalui endpoint terautentikasi: $url',
-        );
-      }
-      return;
-    }
-
     try {
       final response = await http
           .get(
@@ -51,9 +42,22 @@ class ExportHelper {
         throw Exception('Gagal mengekspor (${response.statusCode})');
       }
 
-      final dir = await getTemporaryDirectory();
       final ext = format == 'pdf' ? 'pdf' : 'xlsx';
-      final file = File('${dir.path}/riwayat_bimbingan_$bimbinganId.$ext');
+      final filename = 'riwayat_bimbingan_$bimbinganId.$ext';
+
+      if (kIsWeb) {
+        final mimeType = format == 'pdf'
+            ? 'application/pdf'
+            : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+        triggerWebDownload(response.bodyBytes, filename, mimeType);
+        if (context.mounted) {
+          AppSnackBars.success(context, 'Mengunduh $filename...');
+        }
+        return;
+      }
+
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/$filename');
       await file.writeAsBytes(response.bodyBytes, flush: true);
 
       if (context.mounted) {

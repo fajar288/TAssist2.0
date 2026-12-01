@@ -32,6 +32,21 @@ class VersiDokumen extends Model
         'updated_at'             => 'datetime',
     ];
 
+    public function fileName(): string
+    {
+        return basename((string) ($this->file_url_or_path ?? ''));
+    }
+
+    public function fileExtension(): string
+    {
+        return strtolower(pathinfo($this->fileName(), PATHINFO_EXTENSION));
+    }
+
+    public function isPdf(): bool
+    {
+        return $this->fileExtension() === 'pdf';
+    }
+
     // ==================== RELASI ====================
 
     public function dokumen()

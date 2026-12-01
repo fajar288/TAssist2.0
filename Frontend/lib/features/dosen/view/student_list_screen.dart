@@ -474,8 +474,8 @@ class _StudentListPageState extends State<StudentListPage>
     );
   }
 
-  void _navigateToDetail(BuildContext context, StudentModel student) {
-    Navigator.push(
+  Future<void> _navigateToDetail(BuildContext context, StudentModel student) async {
+    final changed = await Navigator.push<bool>(
       context,
       PageRouteBuilder(
         pageBuilder: (context, animation, secondaryAnimation) =>
@@ -497,5 +497,9 @@ class _StudentListPageState extends State<StudentListPage>
         transitionDuration: const Duration(milliseconds: 350),
       ),
     );
+
+    if (changed == true && mounted) {
+      _loadStudents();
+    }
   }
 }

@@ -6,12 +6,15 @@ namespace App\Http\Controllers\Api\Mahasiswa;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Mahasiswa\PermohonanBimbinganRequest;
 use App\Models\Dosen;
+use App\Models\Mahasiswa;
 use App\Models\PermohonanBimbingan;
 use App\Services\NotifikasiService;
 use App\Services\SignedUrlService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class PermohonanBimbinganController extends Controller
 {
@@ -31,76 +34,103 @@ class PermohonanBimbinganController extends Controller
             return $this->errorResponse('Data mahasiswa tidak ditemukan.', null, 404);
         }
 
-        // Cek apakah mahasiswa sudah punya bimbingan aktif
-        if ($mahasiswa->bimbinganAktif()->exists()) {
-            return $this->errorResponse(
-                'Anda sudah memiliki bimbingan aktif. Tidak dapat mengajukan permohonan baru.',
-                null, 422
-            );
-        }
-
-        // Cek apakah mahasiswa sudah punya permohonan menunggu
-        if ($mahasiswa->permohonanAktif()->exists()) {
-            return $this->errorResponse(
-                'Anda masih memiliki permohonan yang sedang menunggu. Tunggu hingga diproses.',
-                null, 422
-            );
-        }
-
-        // Cek kuota dosen
-        $dosen = Dosen::findOrFail($request->dosen_id);
-
-        if (!$dosen->masihAdaKuota()) {
-            return $this->errorResponse(
-                'Kuota bimbingan dosen ini sudah penuh. Pilih dosen lain.',
-                null, 422
-            );
-        }
-
         $fileProposalPath = null;
-        if ($request->hasFile('file_proposal')) {
-            $file = $request->file('file_proposal');
-            $safeName = time() . '_' . $user->user_id . '_' . preg_replace('/[^A-Za-z0-9._-]/', '_', $file->getClientOriginalName());
-            $fileProposalPath = $file->storeAs(
-                'proposals/' . $mahasiswa->mahasiswa_id,
-                $safeName,
-                'dokumen'
+        try {
+            $result = DB::transaction(function () use ($request, $user, $mahasiswa, &$fileProposalPath) {
+                $lockedDosen = Dosen::with('user')
+                    ->where('dosen_id', $request->dosen_id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                $lockedMahasiswa = Mahasiswa::where('mahasiswa_id', $mahasiswa->mahasiswa_id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                // Cek apakah mahasiswa sudah punya bimbingan aktif
+                if ($lockedMahasiswa->bimbinganAktif()->exists()) {
+                    return [
+                        'error' => 'Anda sudah memiliki bimbingan aktif. Tidak dapat mengajukan permohonan baru.',
+                    ];
+                }
+
+                // Cek apakah mahasiswa sudah punya permohonan menunggu
+                if ($lockedMahasiswa->permohonanAktif()->lockForUpdate()->exists()) {
+                    return [
+                        'error' => 'Anda masih memiliki permohonan yang sedang menunggu. Tunggu hingga diproses.',
+                    ];
+                }
+
+                if (!$lockedDosen->masihAdaKuota()) {
+                    return [
+                        'error' => 'Kuota bimbingan dosen ini sudah penuh. Pilih dosen lain.',
+                    ];
+                }
+
+                if ($request->hasFile('file_proposal')) {
+                    $file = $request->file('file_proposal');
+                    $safeName = time() . '_' . $user->user_id . '_' . preg_replace('/[^A-Za-z0-9._-]/', '_', $file->getClientOriginalName());
+                    $fileProposalPath = $file->storeAs(
+                        'proposals/' . $lockedMahasiswa->mahasiswa_id,
+                        $safeName,
+                        'dokumen'
+                    );
+                }
+
+                $permohonan = PermohonanBimbingan::create([
+                    'mahasiswa_id'     => $lockedMahasiswa->mahasiswa_id,
+                    'dosen_id'         => $lockedDosen->dosen_id,
+                    'topik_ta'         => $request->topik_ta,
+                    'file_proposal'    => $fileProposalPath,
+                    'tanggal_pengajuan'=> now()->toDateString(),
+                    'status'           => 'menunggu',
+                ]);
+
+                return [
+                    'permohonan' => $permohonan,
+                    'dosen'      => $lockedDosen,
+                ];
+            });
+
+            if (isset($result['error'])) {
+                return $this->errorResponse($result['error'], null, 422);
+            }
+
+            $permohonan = $result['permohonan'];
+            $dosen      = $result['dosen'];
+
+            // Kirim notifikasi ke dosen
+            NotifikasiService::kirim(
+                userId   : $dosen->user_id,
+                tipe     : 'permohonan_bimbingan',
+                judul    : 'Permohonan Bimbingan Baru',
+                pesan    : "Mahasiswa {$user->nama} mengajukan permohonan bimbingan dengan topik: {$request->topik_ta}",
+                refTabel : 'permohonan_bimbingan',
+                refId    : $permohonan->permohonan_id
             );
+
+            return $this->successResponse('Permohonan bimbingan berhasil diajukan', [
+                'permohonan_id'     => $permohonan->permohonan_id,
+                'dosen'             => [
+                    'dosen_id' => $dosen->dosen_id,
+                    'nama'     => $dosen->user->nama,
+                ],
+                'topik_ta'          => $permohonan->topik_ta,
+                'file_proposal'     => $permohonan->file_proposal ? basename($permohonan->file_proposal) : null,
+                'proposal_url'      => $permohonan->file_proposal
+                    ? $this->signedUrls->proposalFileUrl($permohonan->permohonan_id)
+                    : null,
+                'tanggal_pengajuan' => $permohonan->tanggal_pengajuan->format('Y-m-d'),
+                'status'            => $permohonan->status,
+            ], 201);
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            if ($fileProposalPath) {
+                Storage::disk('dokumen')->delete($fileProposalPath);
+            }
+            report($e);
+            return $this->errorResponse('Gagal mengajukan permohonan. Silakan coba lagi.', null, 500);
         }
-
-        $permohonan = PermohonanBimbingan::create([
-            'mahasiswa_id'     => $mahasiswa->mahasiswa_id,
-            'dosen_id'         => $dosen->dosen_id,
-            'topik_ta'         => $request->topik_ta,
-            'file_proposal'    => $fileProposalPath,
-            'tanggal_pengajuan'=> now()->toDateString(),
-            'status'           => 'menunggu',
-        ]);
-
-        // Kirim notifikasi ke dosen
-        NotifikasiService::kirim(
-            userId   : $dosen->user_id,
-            tipe     : 'permohonan_bimbingan',
-            judul    : 'Permohonan Bimbingan Baru',
-            pesan    : "Mahasiswa {$user->nama} mengajukan permohonan bimbingan dengan topik: {$request->topik_ta}",
-            refTabel : 'permohonan_bimbingan',
-            refId    : $permohonan->permohonan_id
-        );
-
-        return $this->successResponse('Permohonan bimbingan berhasil diajukan', [
-            'permohonan_id'     => $permohonan->permohonan_id,
-            'dosen'             => [
-                'dosen_id' => $dosen->dosen_id,
-                'nama'     => $dosen->user->nama,
-            ],
-            'topik_ta'          => $permohonan->topik_ta,
-            'file_proposal'     => $permohonan->file_proposal ? basename($permohonan->file_proposal) : null,
-            'proposal_url'      => $permohonan->file_proposal
-                ? $this->signedUrls->proposalFileUrl($permohonan->permohonan_id)
-                : null,
-            'tanggal_pengajuan' => $permohonan->tanggal_pengajuan->format('Y-m-d'),
-            'status'            => $permohonan->status,
-        ], 201);
     }
 
     // GET /api/mahasiswa/permohonan

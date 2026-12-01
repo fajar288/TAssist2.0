@@ -55,6 +55,7 @@ class AuthController extends Controller
 
         // Pastikan session admin tidak ikut aktif saat login sebagai dosen
         session()->forget('admin_user');
+        $request->session()->regenerate();
 
         session([
             'dosen_user' => [
@@ -76,6 +77,8 @@ class AuthController extends Controller
     public function logout(Request $request)
     {
         session()->forget('dosen_user');
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
 
         return redirect()->route('dosen.login')
             ->with('success', 'Anda telah logout.');

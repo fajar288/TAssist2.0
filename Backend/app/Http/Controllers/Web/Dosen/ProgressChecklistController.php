@@ -28,7 +28,7 @@ class ProgressChecklistController extends Controller
             ])
             ->where('dosen_id', $dosenId);
 
-        if ($status && in_array($status, ['aktif', 'selesai', 'nonaktif'])) {
+        if ($status && in_array($status, ['aktif', 'selesai', 'dibatalkan'])) {
             $query->where('status_bimbingan', $status);
         }
 
@@ -51,7 +51,7 @@ class ProgressChecklistController extends Controller
         }
 
         $bimbingan = $query
-            ->orderByRaw("FIELD(status_bimbingan, 'aktif', 'selesai', 'nonaktif')")
+            ->orderByRaw("CASE status_bimbingan WHEN 'aktif' THEN 1 WHEN 'selesai' THEN 2 WHEN 'dibatalkan' THEN 3 ELSE 4 END")
             ->orderByDesc('tanggal_mulai')
             ->paginate(10)
             ->withQueryString();
@@ -290,6 +290,10 @@ class ProgressChecklistController extends Controller
             return back()->with('error', 'Checklist tidak ditemukan atau bukan milik bimbingan Anda.');
         }
 
+        if (!$checklist->progresTA->bimbingan->isAktif()) {
+            return back()->with('error', 'Tidak dapat mengubah checklist pada bimbingan yang tidak aktif.');
+        }
+
         $wasDone = (bool) $checklist->is_selesai;
         $isDone = $request->has('is_selesai')
             ? $request->boolean('is_selesai')
@@ -334,13 +338,21 @@ class ProgressChecklistController extends Controller
         $dosenSession = session('dosen_user');
         $dosenId = $dosenSession['dosen_id'];
 
-        $checklist = ChecklistProgress::with(['progresTA'])
+        $checklist = ChecklistProgress::with(['progresTA.bimbingan'])
             ->whereHas('progresTA.bimbingan', fn($q) => $q->where('dosen_id', $dosenId))
             ->where('checklist_id', $id)
             ->first();
 
         if (!$checklist) {
             return back()->with('error', 'Checklist tidak ditemukan atau bukan milik bimbingan Anda.');
+        }
+
+        if (!$checklist->progresTA->bimbingan->isAktif()) {
+            return back()->with('error', 'Tidak dapat menghapus checklist pada bimbingan yang tidak aktif.');
+        }
+
+        if (!$checklist->progresTA->bimbingan->isAktif()) {
+            return back()->with('error', 'Tidak dapat mengubah checklist pada bimbingan yang tidak aktif.');
         }
 
         $bimbinganId = $checklist->progresTA->bimbingan_id;
