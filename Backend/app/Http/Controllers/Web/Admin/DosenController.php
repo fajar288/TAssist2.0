@@ -72,31 +72,30 @@ class DosenController extends Controller
             'profil_singkat'  => 'nullable|string|max:1000',
         ]);
 
-        DB::beginTransaction();
         try {
-            $user = User::create([
-                'nama'          => $request->nama,
-                'email'         => $request->email,
-                'password_hash' => Hash::make($request->password),
-                'role'          => 'dosen',
-                'status_akun'   => 'aktif',
-            ]);
+            DB::transaction(function () use ($request) {
+                $user = User::create([
+                    'nama'          => $request->nama,
+                    'email'         => $request->email,
+                    'password_hash' => Hash::make($request->password),
+                    'role'          => 'dosen',
+                    'status_akun'   => 'aktif',
+                ]);
 
-            Dosen::create([
-                'user_id'         => $user->user_id,
-                'nid'             => $request->nid,
-                'bidang_keahlian' => $request->bidang_keahlian,
-                'kuota_bimbingan' => $request->kuota_bimbingan,
-                'profil_singkat'  => $request->profil_singkat,
-            ]);
+                Dosen::create([
+                    'user_id'         => $user->user_id,
+                    'nid'             => $request->nid,
+                    'bidang_keahlian' => $request->bidang_keahlian,
+                    'kuota_bimbingan' => $request->kuota_bimbingan,
+                    'profil_singkat'  => $request->profil_singkat,
+                ]);
+            });
 
-            DB::commit();
             return redirect()->route('admin.dosen.index')
                 ->with('success', 'Dosen berhasil ditambahkan.');
-
-        } catch (\Exception $e) {
-            DB::rollBack();
-            return back()->with('error', 'Gagal: '.$e->getMessage())->withInput();
+        } catch (\Throwable $e) {
+            report($e);
+            return back()->with('error', 'Gagal menambahkan dosen. Silakan coba lagi.')->withInput();
         }
     }
 
@@ -120,49 +119,70 @@ class DosenController extends Controller
             'status_akun'     => 'required|in:aktif,nonaktif',
         ]);
 
-        DB::beginTransaction();
         try {
-            $dosen->user->update([
-                'nama'        => $request->nama,
-                'email'       => $request->email,
-                'status_akun' => $request->status_akun,
-            ]);
+            $result = DB::transaction(function () use ($request, $id) {
+                $lockedDosen = Dosen::with('user')
+                    ->where('dosen_id', $id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
 
-            $dosen->update([
-                'nid'             => $request->nid,
-                'bidang_keahlian' => $request->bidang_keahlian,
-                'kuota_bimbingan' => $request->kuota_bimbingan,
-                'profil_singkat'  => $request->profil_singkat,
-            ]);
+                $bimbinganAktif = $lockedDosen->bimbinganAktif()->count();
+                if ((int) $request->kuota_bimbingan < $bimbinganAktif) {
+                    return [
+                        'error' => "Kuota tidak bisa kurang dari bimbingan aktif saat ini ({$bimbinganAktif}).",
+                    ];
+                }
 
-            DB::commit();
+                $lockedDosen->user->update([
+                    'nama'        => $request->nama,
+                    'email'       => $request->email,
+                    'status_akun' => $request->status_akun,
+                ]);
+
+                if ($request->status_akun === 'nonaktif') {
+                    $lockedDosen->user->revokeAllTokensAndDevices();
+                }
+
+                $lockedDosen->update([
+                    'nid'             => $request->nid,
+                    'bidang_keahlian' => $request->bidang_keahlian,
+                    'kuota_bimbingan' => $request->kuota_bimbingan,
+                    'profil_singkat'  => $request->profil_singkat,
+                ]);
+
+                return [];
+            });
+
+            if (isset($result['error'])) {
+                return back()->with('error', $result['error'])->withInput();
+            }
+
             return redirect()->route('admin.dosen.index')
                 ->with('success', 'Data dosen berhasil diperbarui.');
-
-        } catch (\Exception $e) {
-            DB::rollBack();
-            return back()->with('error', 'Gagal: '.$e->getMessage())->withInput();
+        } catch (\Throwable $e) {
+            report($e);
+            return back()->with('error', 'Gagal memperbarui data dosen. Silakan coba lagi.')->withInput();
         }
     }
 
     public function destroy(int $id)
     {
-        $dosen = Dosen::with('user')->findOrFail($id);
-
-        if ($dosen->bimbinganAktif()->exists()) {
-            return back()->with('error', 'Tidak dapat menghapus dosen yang masih memiliki bimbingan aktif.');
-        }
-
-        DB::beginTransaction();
         try {
-            $dosen->user->delete();
-            DB::commit();
+            $result = Dosen::destroyLocked($id);
+
+            if ($result['status'] === 404) {
+                abort(404);
+            }
+
+            if (isset($result['error'])) {
+                return back()->with('error', $result['error']);
+            }
+
             return redirect()->route('admin.dosen.index')
                 ->with('success', 'Dosen berhasil dihapus.');
-
-        } catch (\Exception $e) {
-            DB::rollBack();
-            return back()->with('error', 'Gagal: '.$e->getMessage());
+        } catch (\Throwable $e) {
+            report($e);
+            return back()->with('error', 'Gagal menghapus dosen. Silakan coba lagi.');
         }
     }
 
@@ -172,17 +192,21 @@ class DosenController extends Controller
             'kuota_bimbingan' => 'required|integer|min:0',
         ]);
 
-        $dosen          = Dosen::findOrFail($id);
-        $bimbinganAktif = $dosen->bimbinganAktif()->count();
+        try {
+            $result = Dosen::updateKuotaLocked($id, (int) $request->kuota_bimbingan);
 
-        if ($request->kuota_bimbingan < $bimbinganAktif) {
-            return back()->with('error',
-                "Kuota tidak bisa kurang dari bimbingan aktif saat ini ({$bimbinganAktif})."
-            );
+            if ($result['status'] === 404) {
+                abort(404);
+            }
+
+            if (isset($result['error'])) {
+                return back()->with('error', $result['error']);
+            }
+
+            return back()->with('success', 'Kuota bimbingan berhasil diperbarui.');
+        } catch (\Throwable $e) {
+            report($e);
+            return back()->with('error', 'Gagal memperbarui kuota bimbingan. Silakan coba lagi.');
         }
-
-        $dosen->update(['kuota_bimbingan' => $request->kuota_bimbingan]);
-
-        return back()->with('success', 'Kuota bimbingan berhasil diperbarui.');
     }
 }

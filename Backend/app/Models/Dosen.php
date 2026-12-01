@@ -5,6 +5,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 class Dosen extends Model
 {
@@ -113,5 +114,83 @@ class Dosen extends Model
     public function masihAdaKuota(): bool
     {
         return $this->sisaKuota() > 0;
+    }
+
+    /**
+     * Atomically update a lecturer's supervision quota while holding a row lock.
+     *
+     * @return array{status: int, error?: string, dosen?: self, bimbingan_aktif?: int}
+     */
+    public static function updateKuotaLocked(int $dosenId, int $newKuota): array
+    {
+        return DB::transaction(function () use ($dosenId, $newKuota) {
+            $dosen = self::with('user')
+                ->where('dosen_id', $dosenId)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$dosen) {
+                return [
+                    'status' => 404,
+                    'error'  => 'Data dosen tidak ditemukan.',
+                ];
+            }
+
+            $bimbinganAktif = $dosen->bimbinganAktif()->count();
+
+            if ($newKuota < $bimbinganAktif) {
+                return [
+                    'status'          => 422,
+                    'error'           => "Kuota tidak bisa dikurangi di bawah jumlah bimbingan aktif saat ini ({$bimbinganAktif}).",
+                    'bimbingan_aktif' => $bimbinganAktif,
+                ];
+            }
+
+            $dosen->update(['kuota_bimbingan' => $newKuota]);
+
+            return [
+                'status'          => 200,
+                'dosen'           => $dosen->fresh(['user']),
+                'bimbingan_aktif' => $bimbinganAktif,
+            ];
+        });
+    }
+
+    /**
+     * Atomically delete a lecturer account while holding a row lock if no active supervisions exist.
+     *
+     * @return array{status: int, error?: string, nama?: string}
+     */
+    public static function destroyLocked(int $dosenId): array
+    {
+        return DB::transaction(function () use ($dosenId) {
+            $dosen = self::with('user')
+                ->where('dosen_id', $dosenId)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$dosen) {
+                return [
+                    'status' => 404,
+                    'error'  => 'Data dosen tidak ditemukan.',
+                ];
+            }
+
+            if ($dosen->bimbinganAktif()->exists()) {
+                return [
+                    'status' => 422,
+                    'error'  => 'Tidak dapat menghapus dosen yang masih memiliki bimbingan aktif.',
+                ];
+            }
+
+            $nama = $dosen->user->nama;
+            $dosen->user->revokeAllTokensAndDevices();
+            $dosen->user->delete();
+
+            return [
+                'status' => 200,
+                'nama'   => $nama,
+            ];
+        });
     }
 }

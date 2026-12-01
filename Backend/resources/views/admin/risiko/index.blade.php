@@ -20,6 +20,23 @@
         </div>
     @endif
 
+    @if(session('error'))
+        <div class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm font-semibold">
+            {{ session('error') }}
+        </div>
+    @endif
+
+    @if($errors->any())
+        <div class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm">
+            <p class="font-semibold mb-1">Periksa kembali input konfigurasi risiko:</p>
+            <ul class="list-disc list-inside text-xs space-y-0.5">
+                @foreach($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     {{-- Top Action & Notice Card --}}
     <div class="rounded-2xl p-6 border theme-card flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
@@ -97,10 +114,10 @@
                         <div>
                             <label class="block text-xs font-semibold theme-text-muted mb-1">Ambang Batas (Thresholds)</label>
                             <div class="grid grid-cols-2 gap-2">
-                                @foreach($signal->ambang_batas as $key => $val)
+                                @foreach(($signal->ambang_batas ?? []) as $key => $val)
                                     <div>
                                         <span class="text-[10px] uppercase font-bold text-slate-400 block">{{ $key }}</span>
-                                        <input type="text" name="ambang_batas[{{ $key }}]" value="{{ $val }}" required
+                                        <input type="text" name="ambang_batas[{{ $key }}]" value="{{ is_scalar($val) ? $val : '' }}" required
                                                class="w-full text-xs rounded-lg border theme-border-soft px-2.5 py-1.5 bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono">
                                     </div>
                                 @endforeach

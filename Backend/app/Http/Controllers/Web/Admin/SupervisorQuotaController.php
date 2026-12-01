@@ -50,19 +50,25 @@ class SupervisorQuotaController extends Controller
             'kuota_bimbingan.min'      => 'Kuota tidak boleh negatif.',
         ]);
 
-        $dosen          = Dosen::findOrFail($id);
-        $bimbinganAktif = $dosen->bimbinganAktif()->count();
+        try {
+            $result = Dosen::updateKuotaLocked($id, (int) $request->kuota_bimbingan);
 
-        if ($request->kuota_bimbingan < $bimbinganAktif) {
-            return back()->with('error',
-                "Kuota tidak bisa dikurangi di bawah jumlah bimbingan aktif saat ini ({$bimbinganAktif})."
+            if ($result['status'] === 404) {
+                abort(404);
+            }
+
+            if (isset($result['error'])) {
+                return back()->with('error', $result['error']);
+            }
+
+            $dosen = $result['dosen'];
+
+            return back()->with('success',
+                "Kuota bimbingan {$dosen->user->nama} berhasil diperbarui menjadi {$dosen->kuota_bimbingan}."
             );
+        } catch (\Throwable $e) {
+            report($e);
+            return back()->with('error', 'Gagal memperbarui kuota bimbingan. Silakan coba lagi.');
         }
-
-        $dosen->update(['kuota_bimbingan' => $request->kuota_bimbingan]);
-
-        return back()->with('success',
-            "Kuota bimbingan {$dosen->user->nama} berhasil diperbarui menjadi {$request->kuota_bimbingan}."
-        );
     }
 }

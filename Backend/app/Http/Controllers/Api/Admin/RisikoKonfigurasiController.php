@@ -63,6 +63,13 @@ class RisikoKonfigurasiController extends Controller
             'is_active'    => 'sometimes|boolean',
         ]);
 
+        if (array_key_exists('ambang_batas', $validated)) {
+            $validated['ambang_batas'] = RisikoKonfigurasi::validateAndNormalizeThresholds(
+                $signal->nama_sinyal,
+                $validated['ambang_batas']
+            );
+        }
+
         $signal->update($validated);
 
         return $this->successResponse('Konfigurasi sinyal risiko berhasil diperbarui', $signal->fresh());

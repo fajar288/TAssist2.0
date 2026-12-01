@@ -28,11 +28,12 @@ class AuthController extends Controller
             'password.required' => 'Password wajib diisi.',
         ]);
 
-        $user = User::where('email', $request->email)
+        $user = User::with('admin')
+            ->where('email', $request->email)
             ->where('role', 'admin')
             ->first();
 
-        if (!$user || !Hash::check($request->password, $user->password_hash)) {
+        if (!$user || !$user->password_hash || !Hash::check($request->password, $user->password_hash)) {
             return back()->withErrors([
                 'email' => 'Email atau password salah, atau akun bukan admin.',
             ])->withInput($request->only('email'));
@@ -41,10 +42,17 @@ class AuthController extends Controller
         if ($user->status_akun !== 'aktif') {
             return back()->withErrors([
                 'email' => 'Akun Anda tidak aktif.',
-            ]);
+            ])->withInput($request->only('email'));
+        }
+
+        if (!$user->admin) {
+            return back()->withErrors([
+                'email' => 'Data profil admin tidak ditemukan.',
+            ])->withInput($request->only('email'));
         }
 
         session()->forget('dosen_user');
+        $request->session()->regenerate();
 
         // Simpan data admin ke session
         session([
@@ -64,7 +72,10 @@ class AuthController extends Controller
 
     public function logout(Request $request)
     {
-        session()->flush();
+        session()->forget('admin_user');
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
         return redirect()->route('admin.login')
             ->with('success', 'Anda telah logout.');
     }

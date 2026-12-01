@@ -166,7 +166,7 @@ class RiskScoringService
      */
     private function evalAnotasiTerbukaLama(Bimbingan $bimbingan, Carbon $date, array $thresholds): array
     {
-        $ageDays = $thresholds['ambang_hari'] ?? 14;
+        $ageDays = max(1, (int) ($thresholds['ambang_hari'] ?? 14));
         $cutoff = $date->copy()->subDays($ageDays)->endOfDay();
 
         $dokumenIds = DokumenTA::where('bimbingan_id', $bimbingan->bimbingan_id)->pluck('dokumen_id');
@@ -241,8 +241,15 @@ class RiskScoringService
      */
     private function evalWaktuTerpakaiPeriode(Bimbingan $bimbingan, Carbon $date, array $thresholds): array
     {
-        $p1 = $thresholds['perlu_perhatian'] ?? 0.60;
-        $p2 = $thresholds['berisiko'] ?? 0.80;
+        $p1 = (float) ($thresholds['perlu_perhatian'] ?? 0.60);
+        $p2 = (float) ($thresholds['berisiko'] ?? 0.80);
+
+        if ($p1 <= 0.0 || $p1 >= 1.0) {
+            $p1 = 0.60;
+        }
+        if ($p2 <= $p1 || $p2 > 1.0) {
+            $p2 = min(1.0, max($p1 + 0.01, 0.80));
+        }
 
         $start = Carbon::parse($bimbingan->periode_mulai);
         $end = Carbon::parse($bimbingan->periode_selesai);
@@ -270,6 +277,13 @@ class RiskScoringService
     {
         if ($value <= 0) {
             return 0;
+        }
+
+        if ($t1 <= 0) {
+            $t1 = 1;
+        }
+        if ($t2 <= $t1) {
+            $t2 = $t1 + 1;
         }
 
         if ($value < $t1) {

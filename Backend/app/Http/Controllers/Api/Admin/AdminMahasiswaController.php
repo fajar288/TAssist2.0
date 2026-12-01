@@ -72,26 +72,30 @@ class AdminMahasiswaController extends Controller
             'judul_ta' => 'nullable|string|max:500',
         ]);
 
-        DB::beginTransaction();
         try {
-            $user = User::create([
-                'nama'          => $request->nama,
-                'email'         => $request->email,
-                'password_hash' => Hash::make($request->password),
-                'role'          => 'mahasiswa',
-                'status_akun'   => 'aktif',
-            ]);
+            $created = DB::transaction(function () use ($request) {
+                $user = User::create([
+                    'nama'          => $request->nama,
+                    'email'         => $request->email,
+                    'password_hash' => Hash::make($request->password),
+                    'role'          => 'mahasiswa',
+                    'status_akun'   => 'aktif',
+                ]);
 
-            $mahasiswa = Mahasiswa::create([
-                'user_id'  => $user->user_id,
-                'nim'      => $request->nim,
-                'prodi'    => $request->prodi,
-                'angkatan' => $request->angkatan,
-                'topik_ta' => $request->topik_ta,
-                'judul_ta' => $request->judul_ta,
-            ]);
+                $mahasiswa = Mahasiswa::create([
+                    'user_id'  => $user->user_id,
+                    'nim'      => $request->nim,
+                    'prodi'    => $request->prodi,
+                    'angkatan' => $request->angkatan,
+                    'topik_ta' => $request->topik_ta,
+                    'judul_ta' => $request->judul_ta,
+                ]);
 
-            DB::commit();
+                return ['user' => $user, 'mahasiswa' => $mahasiswa];
+            });
+
+            $user = $created['user'];
+            $mahasiswa = $created['mahasiswa'];
 
             return $this->successResponse('Mahasiswa berhasil ditambahkan', [
                 'mahasiswa_id' => $mahasiswa->mahasiswa_id,
@@ -104,45 +108,64 @@ class AdminMahasiswaController extends Controller
                     'email'   => $user->email,
                 ],
             ], 201);
-
-        } catch (\Exception $e) {
-            DB::rollBack();
-            return $this->errorResponse('Gagal menambahkan mahasiswa: ' . $e->getMessage(), null, 500);
+        } catch (\Throwable $e) {
+            report($e);
+            return $this->errorResponse('Gagal menambahkan mahasiswa. Silakan coba lagi.', null, 500);
         }
     }
 
     // PUT /api/admin/mahasiswa/{id}
     public function update(UpdateMahasiswaRequest $request, int $id): JsonResponse
     {
-        $mahasiswa = Mahasiswa::with('user')->findOrFail($id);
-
-        DB::beginTransaction();
         try {
-            // Update user fields
-            $userFields = [];
-            if ($request->filled('nama'))  $userFields['nama']  = $request->nama;
-            if ($request->filled('email')) $userFields['email'] = $request->email;
-            if ($request->filled('status_akun')) {
-                $userFields['status_akun'] = $request->status_akun;
-            }
-            if (!empty($userFields)) {
-                $mahasiswa->user->update($userFields);
+            $result = DB::transaction(function () use ($request, $id) {
+                $mahasiswa = Mahasiswa::with('user')
+                    ->where('mahasiswa_id', $id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (!$mahasiswa) {
+                    return [
+                        'status' => 404,
+                        'error'  => 'Data mahasiswa tidak ditemukan.',
+                    ];
+                }
+
+                // Update user fields
+                $userFields = [];
+                if ($request->filled('nama'))        $userFields['nama']        = $request->nama;
+                if ($request->filled('email'))       $userFields['email']       = $request->email;
+                if ($request->filled('status_akun')) $userFields['status_akun'] = $request->status_akun;
+                if (!empty($userFields)) {
+                    $mahasiswa->user->update($userFields);
+                }
+
+                if (($userFields['status_akun'] ?? null) === 'nonaktif') {
+                    $mahasiswa->user->revokeAllTokensAndDevices();
+                }
+
+                // Update mahasiswa fields
+                $mahasiswaFields = [];
+                if ($request->filled('nim'))      $mahasiswaFields['nim']      = $request->nim;
+                if ($request->filled('prodi'))    $mahasiswaFields['prodi']    = $request->prodi;
+                if ($request->filled('angkatan')) $mahasiswaFields['angkatan'] = $request->angkatan;
+                if ($request->has('topik_ta'))    $mahasiswaFields['topik_ta'] = $request->topik_ta;
+                if ($request->has('judul_ta'))    $mahasiswaFields['judul_ta'] = $request->judul_ta;
+                if (!empty($mahasiswaFields)) {
+                    $mahasiswa->update($mahasiswaFields);
+                }
+
+                return [
+                    'status'    => 200,
+                    'mahasiswa' => $mahasiswa->fresh(['user']),
+                ];
+            });
+
+            if (isset($result['error'])) {
+                return $this->errorResponse($result['error'], null, $result['status']);
             }
 
-            // Update mahasiswa fields
-            $mahasiswaFields = [];
-            if ($request->filled('nim'))      $mahasiswaFields['nim']      = $request->nim;
-            if ($request->filled('prodi'))    $mahasiswaFields['prodi']    = $request->prodi;
-            if ($request->filled('angkatan')) $mahasiswaFields['angkatan'] = $request->angkatan;
-            if ($request->has('topik_ta'))    $mahasiswaFields['topik_ta'] = $request->topik_ta;
-            if ($request->has('judul_ta'))    $mahasiswaFields['judul_ta'] = $request->judul_ta;
-            if (!empty($mahasiswaFields)) {
-                $mahasiswa->update($mahasiswaFields);
-            }
-
-            DB::commit();
-            $mahasiswa->refresh();
-            $mahasiswa->user->refresh();
+            $mahasiswa = $result['mahasiswa'];
 
             return $this->successResponse('Data mahasiswa berhasil diperbarui', [
                 'mahasiswa_id' => $mahasiswa->mahasiswa_id,
@@ -158,39 +181,26 @@ class AdminMahasiswaController extends Controller
                     'status_akun' => $mahasiswa->user->status_akun,
                 ],
             ]);
-
-        } catch (\Exception $e) {
-            DB::rollBack();
-            return $this->errorResponse('Gagal memperbarui data: ' . $e->getMessage(), null, 500);
+        } catch (\Throwable $e) {
+            report($e);
+            return $this->errorResponse('Gagal memperbarui data mahasiswa. Silakan coba lagi.', null, 500);
         }
     }
 
     // DELETE /api/admin/mahasiswa/{id}
     public function destroy(int $id): JsonResponse
     {
-        $mahasiswa = Mahasiswa::with('user')->findOrFail($id);
-
-        // Cek apakah mahasiswa punya bimbingan aktif
-        if ($mahasiswa->bimbinganAktif()->exists()) {
-            return $this->errorResponse(
-                'Tidak dapat menghapus mahasiswa yang memiliki bimbingan aktif.',
-                null, 422
-            );
-        }
-
-        DB::beginTransaction();
         try {
-            $nama = $mahasiswa->user->nama;
-            // Cascade delete via user (user delete akan hapus mahasiswa lewat FK cascade)
-            $mahasiswa->user->delete();
+            $result = Mahasiswa::destroyLocked($id);
 
-            DB::commit();
+            if (isset($result['error'])) {
+                return $this->errorResponse($result['error'], null, $result['status']);
+            }
 
-            return $this->successResponse("Mahasiswa {$nama} berhasil dihapus.");
-
-        } catch (\Exception $e) {
-            DB::rollBack();
-            return $this->errorResponse('Gagal menghapus mahasiswa: ' . $e->getMessage(), null, 500);
+            return $this->successResponse("Mahasiswa {$result['nama']} berhasil dihapus.");
+        } catch (\Throwable $e) {
+            report($e);
+            return $this->errorResponse('Gagal menghapus mahasiswa. Silakan coba lagi.', null, 500);
         }
     }
 }
