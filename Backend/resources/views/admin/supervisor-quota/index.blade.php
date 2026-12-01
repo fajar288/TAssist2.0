@@ -124,7 +124,8 @@
                             $bimbinganAktif = $d->bimbinganAktif()->count();
                             $kuota = $d->kuota_bimbingan;
                             $sisa = max(0, $kuota - $bimbinganAktif);
-                            $pct = $kuota > 0 ? round(($bimbinganAktif / $kuota) * 100) : 0;
+                            $pct = $kuota > 0 ? min(100, round(($bimbinganAktif / $kuota) * 100)) : 0;
+                            $dosenNama = $d->user?->nama ?? 'Dosen';
                             $isFull = $sisa <= 0;
                             $isWarning = $pct > 70 && !$isFull;
 
@@ -150,7 +151,7 @@
                         <tr
                             class="{{ $index % 2 === 0 ? 'theme-bg-main' : 'theme-bg-card' }} border-b theme-border"
                             data-id="{{ $d->dosen_id }}"
-                            data-nama="{{ $d->user->nama }}"
+                            data-nama="{{ $dosenNama }}"
                             data-kuota="{{ $kuota }}"
                             data-bimbingan-aktif="{{ $bimbinganAktif }}"
                             data-sisa="{{ $sisa }}"
@@ -160,11 +161,11 @@
                             <td class="px-4 py-4">
                                 <div class="flex items-center gap-3">
                                     <div class="w-10 h-10 rounded-full theme-logo-bg flex items-center justify-center text-white text-sm font-bold flex-shrink-0">
-                                        {{ strtoupper(substr($d->user->nama, 0, 1)) }}
+                                        {{ strtoupper(substr($dosenNama, 0, 1)) }}
                                     </div>
 
                                     <div>
-                                        <p class="theme-text-main text-sm font-medium">{{ $d->user->nama }}</p>
+                                        <p class="theme-text-main text-sm font-medium">{{ $dosenNama }}</p>
                                         <p class="text-xs theme-text-muted">{{ $d->nid }}</p>
                                     </div>
                                 </div>

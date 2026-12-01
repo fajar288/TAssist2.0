@@ -166,9 +166,9 @@
                     <div class="grid grid-cols-12 gap-2 px-3 py-2.5 rounded-xl text-sm items-center {{ $loop->odd ? 'theme-bg-input' : '' }}">
                         <div class="col-span-4 flex items-center gap-2">
                             <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs text-white theme-logo-bg font-bold flex-shrink-0">
-                                {{ strtoupper(substr($m->user->nama, 0, 1)) }}
+                                {{ strtoupper(substr($m->user?->nama ?? 'M', 0, 1)) }}
                             </div>
-                            <span class="theme-text-main text-xs truncate font-medium">{{ $m->user->nama }}</span>
+                            <span class="theme-text-main text-xs truncate font-medium">{{ $m->user?->nama ?? '-' }}</span>
                         </div>
 
                         <span class="col-span-3 text-xs truncate theme-text-muted">{{ $m->prodi }}</span>
@@ -253,7 +253,7 @@
 
                     <div class="h-1.5 rounded-full overflow-hidden bg-[var(--color-border)]">
                         <div class="h-full rounded-full transition-all duration-300"
-                             style="width: {{ $d['pct'] }}%; background-color: {{ $d['barColor'] }}"></div>
+                             style="width: {{ min(100, $d['pct']) }}%; background-color: {{ $d['barColor'] }}"></div>
                     </div>
 
                     @if($d['isFull'])

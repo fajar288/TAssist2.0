@@ -9,10 +9,15 @@ use App\Models\DokumenTA;
 use App\Models\JadwalBimbingan;
 use App\Models\PermohonanBimbingan;
 use App\Models\ProgresTA;
+use App\Services\SignedUrlService;
 use Illuminate\Http\Request;
 
 class MonitoringController extends Controller
 {
+    public function __construct(private SignedUrlService $signedUrls)
+    {
+    }
+
     public function permohonan(Request $request)
     {
         $permohonan = PermohonanBimbingan::with(['mahasiswa.user', 'dosen.user'])
@@ -46,10 +51,17 @@ class MonitoringController extends Controller
     public function dokumen(Request $request)
     {
         $dokumen = DokumenTA::with(['bimbingan.mahasiswa.user', 'bimbingan.dosen.user', 'versiTerbaru'])
+            ->when($request->filled('jenis_dokumen'), fn($q) => $q->where('jenis_dokumen', $request->jenis_dokumen))
             ->orderByDesc('created_at')
             ->paginate(15)->withQueryString();
 
-        return view('admin.monitoring.dokumen', compact('dokumen'));
+        $signedFileUrls = $dokumen->getCollection()
+            ->filter(fn($d) => $d->versiTerbaru !== null)
+            ->mapWithKeys(fn($d) => [
+                $d->dokumen_id => $this->signedUrls->fileUrl($d->versiTerbaru->versi_id),
+            ]);
+
+        return view('admin.monitoring.dokumen', compact('dokumen', 'signedFileUrls'));
     }
 
     public function progres(Request $request)
@@ -59,6 +71,7 @@ class MonitoringController extends Controller
                 'bimbingan.dosen.user',
                 'checklistProgress',
             ])
+            ->when($request->filled('status_progress'), fn($q) => $q->where('status_progress', $request->status_progress))
             ->orderByDesc('updated_at')
             ->paginate(15)->withQueryString();
 

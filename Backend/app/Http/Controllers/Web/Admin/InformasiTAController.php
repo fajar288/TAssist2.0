@@ -27,10 +27,13 @@ class InformasiTAController extends Controller
     public function index(Request $request)
     {
         $query = InformasiTA::with('admin.user')
-            ->when($request->filled('search'), fn($q) =>
-                $q->where('judul', 'like', '%'.$request->search.'%')
-                  ->orWhere('konten_or_file', 'like', '%'.$request->search.'%')
-            )
+            ->when($request->filled('search'), function ($q) use ($request) {
+                $search = '%' . $request->search . '%';
+                $q->where(function ($sub) use ($search) {
+                    $sub->where('judul', 'like', $search)
+                        ->orWhere('konten_or_file', 'like', $search);
+                });
+            })
             ->when($request->filled('status'), function ($q) use ($request) {
                 if ($request->status === 'published') {
                     $q->whereNotNull('published_at')
@@ -79,6 +82,7 @@ class InformasiTAController extends Controller
             'kategori'       => 'required|string|max:100',
             'konten_or_file' => 'required|string',
             'published_at'   => 'nullable|date',
+            'is_published'   => 'nullable|boolean',
         ], [
             'judul.required'          => 'Judul wajib diisi.',
             'kategori.required'       => 'Kategori wajib diisi.',
@@ -130,6 +134,7 @@ class InformasiTAController extends Controller
             'kategori'       => 'required|string|max:100',
             'konten_or_file' => 'required|string',
             'published_at'   => 'nullable|date',
+            'is_published'   => 'nullable|boolean',
         ]);
 
         $info = InformasiTA::findOrFail($id);

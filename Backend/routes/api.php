@@ -47,6 +47,7 @@ use App\Http\Controllers\Api\Admin\RekomendasiKonfigurasiController;
 use App\Http\Controllers\Api\Admin\AdminAnalyticsController;
 use App\Http\Controllers\Api\Admin\BasisPengetahuanController;
 use App\Http\Controllers\Api\Admin\ChatbotAnalyticsController;
+use App\Http\Controllers\Api\Admin\PeriodeLiburController as AdminPeriodeLiburController;
 use App\Http\Controllers\Api\Dosen\DosenAnalyticsController;
 
 // =============================================================
@@ -305,6 +306,14 @@ Route::prefix('v1')->group(function () {
                     Route::get('/konfigurasi',   [RekomendasiKonfigurasiController::class, 'show']);
                     Route::put('/konfigurasi',   [RekomendasiKonfigurasiController::class, 'update']);
                     Route::get('/log-pencarian', [RekomendasiKonfigurasiController::class, 'logs']);
+                });
+
+                // Periode Libur Akademik (T-101, C2)
+                Route::prefix('periode-libur')->group(function () {
+                    Route::get('/',        [AdminPeriodeLiburController::class, 'index']);
+                    Route::post('/',       [AdminPeriodeLiburController::class, 'store']);
+                    Route::put('/{id}',    [AdminPeriodeLiburController::class, 'update']);
+                    Route::delete('/{id}', [AdminPeriodeLiburController::class, 'destroy']);
                 });
 
                 // Manajemen Mahasiswa

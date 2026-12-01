@@ -44,9 +44,9 @@
                 class="min-w-[200px] {{ $selectClass }} text-sm"
             >
                 <option value="">Semua Prodi</option>
-                <option value="Teknik Informatika" {{ request('prodi') === 'Teknik Informatika' ? 'selected' : '' }}>Teknik Informatika</option>
-                <option value="Sistem Informasi" {{ request('prodi') === 'Sistem Informasi' ? 'selected' : '' }}>Sistem Informasi</option>
-                <option value="Teknik Elektro" {{ request('prodi') === 'Teknik Elektro' ? 'selected' : '' }}>Teknik Elektro</option>
+                @foreach($prodiList as $prodiOpt)
+                    <option value="{{ $prodiOpt }}" {{ request('prodi') === $prodiOpt ? 'selected' : '' }}>{{ $prodiOpt }}</option>
+                @endforeach
             </select>
 
             {{-- Filter Angkatan --}}
@@ -56,7 +56,7 @@
                 class="min-w-[160px] {{ $selectClass }} text-sm"
             >
                 <option value="">Semua Angkatan</option>
-                @for($y = date('Y'); $y >= 2018; $y--)
+                @for($y = date('Y') + 1; $y >= 2018; $y--)
                     <option value="{{ $y }}" {{ request('angkatan') == $y ? 'selected' : '' }}>{{ $y }}</option>
                 @endfor
             </select>
@@ -280,7 +280,7 @@
 
                 <div>
                     <label class="{{ $labelClass }}">NIM <span class="text-red-400">*</span></label>
-                    <input type="text" name="nim" value="{{ old('nim') }}" required class="{{ $inputClass }}">
+                    <input type="text" name="nim" value="{{ old('nim') }}" inputmode="numeric" pattern="[0-9]{5,20}" title="NIM harus berupa 5-20 digit angka" required class="{{ $inputClass }}">
                 </div>
 
                 <div>
@@ -295,17 +295,12 @@
 
                 <div>
                     <label class="{{ $labelClass }}">Angkatan <span class="text-red-400">*</span></label>
-                    <input type="number" name="angkatan" value="{{ old('angkatan') }}" min="2000" max="{{ date('Y') }}" required class="{{ $inputClass }}">
+                    <input type="number" name="angkatan" value="{{ old('angkatan') }}" min="2000" max="{{ date('Y') + 1 }}" required class="{{ $inputClass }}">
                 </div>
 
                 <div>
                     <label class="{{ $labelClass }}">Program Studi <span class="text-red-400">*</span></label>
-                    <select name="prodi" required class="{{ $inputClass }}">
-                        <option value="">Pilih Prodi</option>
-                        <option value="Teknik Informatika" {{ old('prodi') === 'Teknik Informatika' ? 'selected' : '' }}>Teknik Informatika</option>
-                        <option value="Sistem Informasi" {{ old('prodi') === 'Sistem Informasi' ? 'selected' : '' }}>Sistem Informasi</option>
-                        <option value="Teknik Elektro" {{ old('prodi') === 'Teknik Elektro' ? 'selected' : '' }}>Teknik Elektro</option>
-                    </select>
+                    <input type="text" name="prodi" list="prodiOptions" value="{{ old('prodi') }}" placeholder="Pilih atau ketik Program Studi" required class="{{ $inputClass }}">
                 </div>
 
                 <div class="md:col-span-2">
@@ -433,7 +428,7 @@
 
                 <div>
                     <label class="{{ $labelClass }}">NIM <span class="text-red-400">*</span></label>
-                    <input type="text" name="nim" id="edit_nim" required class="{{ $inputClass }}">
+                    <input type="text" name="nim" id="edit_nim" inputmode="numeric" pattern="[0-9]{5,20}" title="NIM harus berupa 5-20 digit angka" required class="{{ $inputClass }}">
                 </div>
 
                 <div>
@@ -443,17 +438,19 @@
 
                 <div>
                     <label class="{{ $labelClass }}">Angkatan <span class="text-red-400">*</span></label>
-                    <input type="number" name="angkatan" id="edit_angkatan" min="2000" max="{{ date('Y') }}" required class="{{ $inputClass }}">
+                    <input type="number" name="angkatan" id="edit_angkatan" min="2000" max="{{ date('Y') + 1 }}" required class="{{ $inputClass }}">
                 </div>
 
                 <div>
                     <label class="{{ $labelClass }}">Program Studi <span class="text-red-400">*</span></label>
-                    <select name="prodi" id="edit_prodi" required class="{{ $inputClass }}">
-                        <option value="Teknik Informatika">Teknik Informatika</option>
-                        <option value="Sistem Informasi">Sistem Informasi</option>
-                        <option value="Teknik Elektro">Teknik Elektro</option>
-                    </select>
+                    <input type="text" name="prodi" id="edit_prodi" list="prodiOptions" placeholder="Pilih atau ketik Program Studi" required class="{{ $inputClass }}">
                 </div>
+
+                <datalist id="prodiOptions">
+                    @foreach($prodiList as $prodiOpt)
+                        <option value="{{ $prodiOpt }}"></option>
+                    @endforeach
+                </datalist>
 
                 <div>
                     <label class="{{ $labelClass }}">Status Akun <span class="text-red-400">*</span></label>
@@ -562,11 +559,7 @@
         document.getElementById('edit_angkatan').value = d.angkatan;
         document.getElementById('edit_topik_ta').value = d.topik;
         document.getElementById('edit_judul_ta').value = d.judul;
-
-        const prodiSelect = document.getElementById('edit_prodi');
-        for (let opt of prodiSelect.options) {
-            opt.selected = opt.value === d.prodi;
-        }
+        document.getElementById('edit_prodi').value    = d.prodi || '';
 
         const statusSelect = document.getElementById('edit_status_akun');
         for (let opt of statusSelect.options) {

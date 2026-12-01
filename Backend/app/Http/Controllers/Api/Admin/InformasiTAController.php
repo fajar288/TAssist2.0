@@ -24,25 +24,31 @@ class InformasiTAController extends Controller
         $informasi = InformasiTA::with('admin.user')
             ->when(
                 $request->filled('kategori'),
-                fn($q) => $q->where('kategori', $request->kategori)
+                fn ($q) => $q->where('kategori', $request->kategori)
             )
             ->when(
                 $request->filled('search'),
-                fn($q) => $q->where('judul', 'like', '%' . $request->search . '%')
+                function ($q) use ($request) {
+                    $search = '%' . $request->search . '%';
+                    $q->where(function ($sub) use ($search) {
+                        $sub->where('judul', 'like', $search)
+                            ->orWhere('konten_or_file', 'like', $search);
+                    });
+                }
             )
             ->orderByDesc('published_at')
             ->paginate($request->get('per_page', 10));
 
-        $data = $informasi->through(fn($i) => [
-            'info_id'       => $i->info_id,
-            'kategori'      => $i->kategori,
-            'judul'         => $i->judul,
-            'konten_or_file'=> $i->konten_or_file,
-            'published_at'  => $i->published_at?->format('Y-m-d H:i:s'),
-            'created_at'    => $i->created_at->format('Y-m-d H:i:s'),
-            'admin'         => [
-                'admin_id' => $i->admin->admin_id,
-                'nama'     => $i->admin->user->nama,
+        $data = $informasi->through(fn ($i) => [
+            'info_id'        => $i->info_id,
+            'kategori'       => $i->kategori,
+            'judul'          => $i->judul,
+            'konten_or_file' => $i->konten_or_file,
+            'published_at'   => $i->published_at?->format('Y-m-d H:i:s'),
+            'created_at'     => $i->created_at->format('Y-m-d H:i:s'),
+            'admin'          => [
+                'admin_id' => $i->admin?->admin_id,
+                'nama'     => $i->admin?->user?->nama ?? 'Admin',
             ],
         ]);
 
@@ -54,7 +60,7 @@ class InformasiTAController extends Controller
     {
         $admin = $request->user()->admin;
 
-        if (!$admin) {
+        if (! $admin) {
             return $this->errorResponse('Data admin tidak ditemukan.', null, 404);
         }
 
@@ -70,7 +76,9 @@ class InformasiTAController extends Controller
             'published_at'   => $publishedAt,
         ]);
 
-        if ($informasi->published_at !== null) {
+        $informasi->refresh();
+
+        if ($this->isPublishedNow($informasi)) {
             $this->kirimNotifikasiInformasiTA($informasi);
         }
 
@@ -88,34 +96,39 @@ class InformasiTAController extends Controller
     {
         $admin = $request->user()->admin;
 
-        if (!$admin) {
+        if (! $admin) {
             return $this->errorResponse('Data admin tidak ditemukan.', null, 404);
         }
 
         $informasi = InformasiTA::findOrFail($id);
-
-        $wasPublished = $informasi->published_at !== null;
+        $wasPublished = $this->isPublishedNow($informasi);
 
         $publishedAt = $request->exists('published_at')
-            ? (
-                $request->filled('published_at')
-                    ? $request->input('published_at')
-                    : null
-            )
+            ? ($request->filled('published_at') ? $request->input('published_at') : null)
             : $informasi->published_at;
 
-        $informasi->update([
-            'kategori'       => $request->kategori,
-            'judul'          => $request->judul,
-            'konten_or_file' => $request->konten_or_file,
-            'published_at'   => $publishedAt,
-        ]);
+        DB::transaction(function () use ($informasi, $request, $publishedAt, $wasPublished) {
+            $informasi->update([
+                'kategori'       => $request->kategori,
+                'judul'          => $request->judul,
+                'konten_or_file' => $request->konten_or_file,
+                'published_at'   => $publishedAt,
+            ]);
+
+            $informasi->refresh();
+            $nowPublished = $this->isPublishedNow($informasi);
+
+            if ($wasPublished && ! $nowPublished) {
+                $this->hapusNotifikasiInformasiTA($informasi);
+            } elseif ($wasPublished && $nowPublished) {
+                $this->updateNotifikasiInformasiTA($informasi);
+            }
+        });
 
         $informasi->refresh();
+        $nowPublished = $this->isPublishedNow($informasi);
 
-        $nowPublished = $informasi->published_at !== null;
-
-        if (!$wasPublished && $nowPublished) {
+        if (! $wasPublished && $nowPublished) {
             $this->kirimNotifikasiInformasiTA($informasi);
         }
 
@@ -135,22 +148,37 @@ class InformasiTAController extends Controller
         $judul = $informasi->judul;
 
         DB::transaction(function () use ($informasi) {
-            // Hapus notifikasi yang berhubungan dengan informasi TA ini
-            Notifikasi::where('ref_tabel', 'informasi_ta')
-                ->where('ref_id', $informasi->info_id)
-                ->delete();
-
+            $this->hapusNotifikasiInformasiTA($informasi);
             $informasi->delete();
         });
 
         return $this->successResponse("Informasi TA \"{$judul}\" berhasil dihapus.");
     }
 
-    private function kirimNotifikasiInformasiTA(InformasiTA $informasi): void
+    private function isPublishedNow(InformasiTA $informasi): bool
+    {
+        return $informasi->published_at !== null && $informasi->published_at->lte(now());
+    }
+
+    private function hapusNotifikasiInformasiTA(InformasiTA $informasi): void
     {
         Notifikasi::where('ref_tabel', 'informasi_ta')
             ->where('ref_id', $informasi->info_id)
             ->delete();
+    }
+
+    private function buildPesanInformasiTA(InformasiTA $informasi): string
+    {
+        $konten = trim((string) $informasi->konten_or_file);
+
+        return $konten !== ''
+            ? $konten
+            : "Informasi TA kategori {$informasi->kategori} telah dipublikasikan.";
+    }
+
+    private function kirimNotifikasiInformasiTA(InformasiTA $informasi): void
+    {
+        $this->hapusNotifikasiInformasiTA($informasi);
 
         $userIds = User::whereIn('role', ['mahasiswa', 'dosen'])
             ->where('status_akun', 'aktif')
@@ -161,19 +189,24 @@ class InformasiTAController extends Controller
             return;
         }
 
-        $konten = trim((string) $informasi->konten_or_file);
-
-        $pesan = $konten !== ''
-            ? $konten
-            : "Informasi TA kategori {$informasi->kategori} telah dipublikasikan.";
-
         NotifikasiService::kirimKeBanyak(
             userIds: $userIds,
             tipe: 'informasi_ta',
             judul: 'Informasi TA: ' . $informasi->judul,
-            pesan: $pesan,
+            pesan: $this->buildPesanInformasiTA($informasi),
             refTabel: 'informasi_ta',
             refId: $informasi->info_id
         );
+    }
+
+    private function updateNotifikasiInformasiTA(InformasiTA $informasi): void
+    {
+        Notifikasi::where('ref_tabel', 'informasi_ta')
+            ->where('ref_id', $informasi->info_id)
+            ->update([
+                'tipe_notifikasi' => 'informasi_ta',
+                'judul'           => 'Informasi TA: ' . $informasi->judul,
+                'pesan'           => $this->buildPesanInformasiTA($informasi),
+            ]);
     }
 }

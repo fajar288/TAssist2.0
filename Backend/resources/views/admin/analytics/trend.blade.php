@@ -55,33 +55,33 @@
                 </thead>
                 <tbody class="divide-y theme-border-soft">
                     @forelse($snapshots->reverse() as $snap)
-                        <tr class="hover:bg-slate-50/50 transition">
+                        <tr class="hover:bg-[var(--color-hover)] transition">
                             <td class="py-3 px-3 font-semibold theme-text-main whitespace-nowrap">
                                 {{ $snap->tanggal_hitung?->format('d F Y') }}
                             </td>
                             <td class="py-3 px-3 text-center">
-                                <span class="text-base font-extrabold {{ $snap->skor >= 70 ? 'text-red-600' : ($snap->skor >= 40 ? 'text-amber-600' : 'text-emerald-600') }}">
+                                <span class="text-base font-extrabold {{ $snap->skor >= 70 ? 'text-[var(--color-error-text)]' : ($snap->skor >= 40 ? 'text-[#FFB900]' : 'text-[var(--color-success-text)]') }}">
                                     {{ $snap->skor }}
                                 </span>
                             </td>
                             <td class="py-3 px-3 text-center">
                                 @if($snap->level === 'berisiko')
-                                    <span class="px-2 py-0.5 rounded text-xs font-bold bg-red-100 text-red-800">Berisiko</span>
+                                    <span class="px-2 py-0.5 rounded text-xs font-bold bg-[var(--color-error-bg)] text-[var(--color-error-text)]">Berisiko</span>
                                 @elseif($snap->level === 'perlu_perhatian')
-                                    <span class="px-2 py-0.5 rounded text-xs font-bold bg-amber-100 text-amber-800">Perhatian</span>
+                                    <span class="px-2 py-0.5 rounded text-xs font-bold bg-[rgba(255,185,0,0.15)] text-[#FFB900]">Perhatian</span>
                                 @else
-                                    <span class="px-2 py-0.5 rounded text-xs font-bold bg-emerald-100 text-emerald-800">Aman</span>
+                                    <span class="px-2 py-0.5 rounded text-xs font-bold bg-[var(--color-success-bg)] text-[var(--color-success-text)]">Aman</span>
                                 @endif
                             </td>
                             <td class="py-3 px-3">
                                 <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
-                                    @foreach($snap->sinyal as $sig)
-                                        <div class="p-2 rounded bg-slate-50 border border-slate-100 text-xs">
-                                            <div class="flex justify-between items-center font-semibold text-slate-700">
+                                    @foreach(($snap->sinyal ?? []) as $sig)
+                                        <div class="p-2 rounded theme-bg-input border theme-border-soft text-xs">
+                                            <div class="flex justify-between items-center font-semibold theme-text-main">
                                                 <span>{{ $sig['deskripsi'] }}</span>
-                                                <span class="text-indigo-600 font-bold ml-2">+{{ $sig['kontribusi'] }}</span>
+                                                <span class="text-[var(--color-accent)] font-bold ml-2">+{{ $sig['kontribusi'] }}</span>
                                             </div>
-                                            <div class="text-[10px] text-slate-400 mt-0.5">
+                                            <div class="text-[10px] theme-text-subtle mt-0.5">
                                                 Bobot: {{ round($sig['bobot'] * 100) }}% &bull; Nilai: {{ $sig['nilai'] }}
                                             </div>
                                         </div>

@@ -30,10 +30,15 @@ class AdminDosenController extends Controller
             )
             ->when(
                 $request->filled('search'),
-                fn($q) => $q->whereHas('user', function ($u) use ($request) {
-                    $u->where('nama', 'like', '%' . $request->search . '%')
-                      ->orWhere('email', 'like', '%' . $request->search . '%');
-                })->orWhere('nid', 'like', '%' . $request->search . '%')
+                function ($q) use ($request) {
+                    $search = '%' . $request->search . '%';
+                    $q->where(function ($sub) use ($search) {
+                        $sub->whereHas('user', function ($u) use ($search) {
+                            $u->where('nama', 'like', $search)
+                              ->orWhere('email', 'like', $search);
+                        })->orWhere('nid', 'like', $search);
+                    });
+                }
             )
             ->orderByDesc('created_at')
             ->paginate($request->get('per_page', 15));
@@ -49,11 +54,11 @@ class AdminDosenController extends Controller
                 'bimbingan_aktif' => $bimbinganAktif,
                 'profil_singkat'  => $d->profil_singkat,
                 'user'            => [
-                    'user_id'     => $d->user->user_id,
-                    'nama'        => $d->user->nama,
-                    'email'       => $d->user->email,
-                    'status_akun' => $d->user->status_akun,
-                    'created_at'  => $d->user->created_at->format('Y-m-d H:i:s'),
+                    'user_id'     => $d->user?->user_id,
+                    'nama'        => $d->user?->nama,
+                    'email'       => $d->user?->email,
+                    'status_akun' => $d->user?->status_akun,
+                    'created_at'  => $d->user?->created_at?->format('Y-m-d H:i:s'),
                 ],
             ];
         });
@@ -68,7 +73,7 @@ class AdminDosenController extends Controller
             'nama'            => 'required|string|max:255',
             'email'           => 'required|email|unique:users,email',
             'password'        => 'required|string|min:8',
-            'nid'             => 'required|string|unique:dosen,nid',
+            'nid'             => 'required|string|numeric|digits_between:5,20|unique:dosen,nid',
             'bidang_keahlian' => 'nullable|string|max:255',
             'kuota_bimbingan' => 'required|integer|min:0',
             'profil_singkat'  => 'nullable|string|max:1000',

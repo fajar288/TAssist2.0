@@ -213,7 +213,7 @@ it('does not leak raw exception messages from Admin CRUD controllers on unexpect
             'nama'            => 'Test Dosen',
             'email'           => 'test.leak.dosen@example.com',
             'password'        => 'password123',
-            'nid'             => 'NID-LEAK-001',
+            'nid'             => '99990001',
             'kuota_bimbingan' => 5,
         ]);
 
@@ -224,17 +224,17 @@ it('does not leak raw exception messages from Admin CRUD controllers on unexpect
 
     $webRes = $this->flushHeaders()
         ->withSession($session)
-        ->from('/admin/mahasiswa/create')
+        ->from('/admin/mahasiswa')
         ->post('/admin/mahasiswa', [
             'nama'     => 'Test Mahasiswa',
             'email'    => 'test.leak.mhs@example.com',
             'password' => 'password123',
-            'nim'      => 'NIM-LEAK-001',
+            'nim'      => '99990002',
             'prodi'    => 'Informatika',
             'angkatan' => 2023,
         ]);
 
-    $webRes->assertRedirect('/admin/mahasiswa/create');
+    $webRes->assertRedirect('/admin/mahasiswa');
     expect(session('error'))
         ->not->toContain('SQLSTATE')
         ->not->toContain('secret_internal_table_leak');

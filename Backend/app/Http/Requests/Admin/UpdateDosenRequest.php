@@ -19,7 +19,13 @@ class UpdateDosenRequest extends FormRequest
     public function rules(): array
     {
         $dosenId = $this->route('id');
-        $userId = Dosen::where('dosen_id', $dosenId)->value('user_id');
+        $dosen = Dosen::where('dosen_id', $dosenId)->first(['user_id', 'nid']);
+        $userId = $dosen?->user_id;
+
+        $nidRules = ['sometimes', 'string', Rule::unique('dosen', 'nid')->ignore($dosenId, 'dosen_id')];
+        if ($this->has('nid') && (string) $this->input('nid') !== (string) ($dosen?->nid ?? '')) {
+            array_splice($nidRules, 2, 0, ['numeric', 'digits_between:5,20']);
+        }
 
         return [
             'nama'            => 'sometimes|string|max:255',
@@ -27,10 +33,7 @@ class UpdateDosenRequest extends FormRequest
                 'sometimes', 'email',
                 Rule::unique('users', 'email')->ignore($userId, 'user_id'),
             ],
-            'nid'             => [
-                'sometimes', 'string',
-                Rule::unique('dosen', 'nid')->ignore($dosenId, 'dosen_id'),
-            ],
+            'nid'             => $nidRules,
             'bidang_keahlian' => 'sometimes|nullable|string|max:255',
             'kuota_bimbingan' => 'sometimes|integer|min:0',
             'profil_singkat'  => 'sometimes|nullable|string|max:1000',

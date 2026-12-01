@@ -46,11 +46,12 @@ class DashboardController extends Controller
             ->map(function ($d) {
                 $aktif = $d->bimbinganAktif()->count();
                 $pct   = $d->kuota_bimbingan > 0
-                    ? round(($aktif / $d->kuota_bimbingan) * 100)
+                    ? min(100, round(($aktif / $d->kuota_bimbingan) * 100))
                     : 0;
+                $nama = $d->user?->nama ?? 'Dosen';
                 return [
-                    'nama'            => $d->user->nama,
-                    'initial'         => strtoupper(substr($d->user->nama, 0, 1)),
+                    'nama'            => $nama,
+                    'initial'         => strtoupper(substr($nama, 0, 1)),
                     'bidang_keahlian' => $d->bidang_keahlian ?? '-',
                     'kuota'           => $d->kuota_bimbingan,
                     'aktif'           => $aktif,
@@ -73,7 +74,7 @@ class DashboardController extends Controller
                     'type'    => 'mahasiswa',
                     'color'   => '#0057B8',
                     'title'   => 'Mahasiswa baru terdaftar',
-                    'desc'    => $m->user->nama,
+                    'desc'    => $m->user?->nama ?? 'Mahasiswa',
                     'time'    => $m->created_at,
                 ]);
             });
@@ -87,11 +88,13 @@ class DashboardController extends Controller
                     'ditolak'  => '#FF4D4D',
                     default    => '#FFB900',
                 };
+                $mhsNama = $p->mahasiswa?->user?->nama ?? 'Mahasiswa';
+                $dsnNama = $p->dosen?->user?->nama ?? 'Dosen';
                 $recentActivity->push([
                     'type'  => 'permohonan',
                     'color' => $statusColor,
                     'title' => 'Permohonan ' . $p->status,
-                    'desc'  => $p->mahasiswa->user->nama . ' → ' . $p->dosen->user->nama,
+                    'desc'  => $mhsNama . ' → ' . $dsnNama,
                     'time'  => $p->created_at,
                 ]);
             });
@@ -103,7 +106,7 @@ class DashboardController extends Controller
                     'type'  => 'kuota',
                     'color' => '#4DA3FF',
                     'title' => 'Kuota diperbarui',
-                    'desc'  => $d->user->nama . " ({$d->kuota_bimbingan} slot)",
+                    'desc'  => ($d->user?->nama ?? 'Dosen') . " ({$d->kuota_bimbingan} slot)",
                     'time'  => $d->updated_at,
                 ]);
             });

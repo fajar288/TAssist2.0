@@ -13,20 +13,25 @@ class SupervisorQuotaController extends Controller
     public function index(Request $request)
     {
         $query = Dosen::with('user')
-            ->when($request->filled('search'), fn($q) =>
-                $q->whereHas('user', fn($u) =>
-                    $u->where('nama', 'like', '%'.$request->search.'%')
-                )->orWhere('bidang_keahlian', 'like', '%'.$request->search.'%')
-            );
+            ->when($request->filled('search'), function ($q) use ($request) {
+                $search = '%' . $request->search . '%';
+                $q->where(function ($sub) use ($search) {
+                    $sub->whereHas('user', fn ($u) =>
+                        $u->where('nama', 'like', $search)
+                    )->orWhere('bidang_keahlian', 'like', $search);
+                });
+            });
 
-        $semuaDosen = $query->get();
+        // Hitung statistik global dari seluruh dosen (tidak terpengaruh filter pencarian)
+        $semuaDosen = Dosen::withCount(['bimbingan as bimbingan_aktif_count' => function ($q) {
+            $q->where('status_bimbingan', 'aktif');
+        }])->get();
 
-        // Hitung statistik global
         $totalLecturers  = $semuaDosen->count();
         $totalSlots      = $semuaDosen->sum('kuota_bimbingan');
-        $usedSlots       = $semuaDosen->sum(fn($d) => $d->bimbinganAktif()->count());
+        $usedSlots       = $semuaDosen->sum('bimbingan_aktif_count');
         $availableSlots  = max(0, $totalSlots - $usedSlots);
-        $usedPercent     = $totalSlots > 0 ? round(($usedSlots / $totalSlots) * 100) : 0;
+        $usedPercent     = $totalSlots > 0 ? min(100, round(($usedSlots / $totalSlots) * 100)) : 0;
 
         // Paginate untuk tabel
         $dosen = $query->paginate(15)->withQueryString();
@@ -62,9 +67,10 @@ class SupervisorQuotaController extends Controller
             }
 
             $dosen = $result['dosen'];
+            $dosenNama = $dosen->user?->nama ?? 'Dosen';
 
             return back()->with('success',
-                "Kuota bimbingan {$dosen->user->nama} berhasil diperbarui menjadi {$dosen->kuota_bimbingan}."
+                "Kuota bimbingan {$dosenNama} berhasil diperbarui menjadi {$dosen->kuota_bimbingan}."
             );
         } catch (\Throwable $e) {
             report($e);

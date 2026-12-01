@@ -19,7 +19,14 @@ class UpdateMahasiswaRequest extends FormRequest
     public function rules(): array
     {
         $mahasiswaId = $this->route('id');
-        $userId = Mahasiswa::where('mahasiswa_id', $mahasiswaId)->value('user_id');
+        $mahasiswa = Mahasiswa::where('mahasiswa_id', $mahasiswaId)->first(['user_id', 'nim']);
+        $userId = $mahasiswa?->user_id;
+        $maxAngkatan = (int) date('Y') + 1;
+
+        $nimRules = ['sometimes', 'string', Rule::unique('mahasiswa', 'nim')->ignore($mahasiswaId, 'mahasiswa_id')];
+        if ($this->has('nim') && (string) $this->input('nim') !== (string) ($mahasiswa?->nim ?? '')) {
+            array_splice($nimRules, 2, 0, ['numeric', 'digits_between:5,20']);
+        }
 
         return [
             'nama'        => 'sometimes|string|max:255',
@@ -27,12 +34,9 @@ class UpdateMahasiswaRequest extends FormRequest
                 'sometimes', 'email',
                 Rule::unique('users', 'email')->ignore($userId, 'user_id'),
             ],
-            'nim'         => [
-                'sometimes', 'string',
-                Rule::unique('mahasiswa', 'nim')->ignore($mahasiswaId, 'mahasiswa_id'),
-            ],
+            'nim'         => $nimRules,
             'prodi'       => 'sometimes|string|max:255',
-            'angkatan'    => 'sometimes|integer|min:2000|max:' . date('Y'),
+            'angkatan'    => "sometimes|integer|min:2000|max:{$maxAngkatan}",
             'topik_ta'    => 'nullable|string|max:500',
             'judul_ta'    => 'nullable|string|max:500',
             'status_akun' => 'sometimes|in:aktif,nonaktif',
