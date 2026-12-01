@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:tassist/widgets/app_snackbars.dart';
 
 import 'api_config.dart';
+import 'offline_app_cache.dart';
 
 /// Thrown when the session is no longer valid and the user has to log in again.
 ///
@@ -297,6 +298,11 @@ class ApiClient {
       await tokenStore.clearAll();
     } catch (e) {
       debugPrint('ApiClient: tokenStore.clearAll error: $e');
+    }
+    try {
+      await OfflineAppCache.instance.clearAll();
+    } catch (e) {
+      debugPrint('ApiClient: OfflineAppCache.clearAll error: $e');
     }
 
     // 3. Navigate to login (clearing the entire stack) + snackbar.

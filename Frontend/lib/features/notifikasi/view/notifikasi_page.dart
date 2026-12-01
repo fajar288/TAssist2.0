@@ -4,6 +4,7 @@ import 'package:tassist/widgets/app_empty_state_widget.dart';
 import 'package:tassist/widgets/app_error_widget.dart';
 import 'package:tassist/widgets/app_skeleton_loader.dart';
 import 'package:tassist/widgets/app_snackbars.dart';
+import 'package:tassist/widgets/offline_banner.dart';
 
 import '../data/notifikasi_service.dart';
 
@@ -24,6 +25,8 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
 
   bool _isLoading = true;
   bool _isUnreadOnly = false;
+  bool _isOfflineMode = false;
+  DateTime? _cachedAt;
   String? _errorMessage;
   int _unreadCount = 0;
   List<Map<String, dynamic>> _notifikasi = [];
@@ -41,7 +44,7 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
     });
 
     try {
-      final decoded = await _service.getNotifikasi(
+      final result = await _service.getNotifikasiWithCache(
         unreadOnly: _isUnreadOnly,
         perPage: 50,
       );
@@ -49,8 +52,10 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
       if (!mounted) return;
 
       setState(() {
-        _notifikasi = _service.extractNotifikasiList(decoded);
-        _unreadCount = _service.extractUnreadCount(decoded);
+        _notifikasi = _service.extractNotifikasiList(result.data);
+        _unreadCount = _service.extractUnreadCount(result.data);
+        _isOfflineMode = result.isFromCache;
+        _cachedAt = result.cachedAt;
         _isLoading = false;
       });
     } catch (e) {
@@ -65,6 +70,13 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
 
   Future<void> _markAllAsRead() async {
     if (_unreadCount <= 0) return;
+    if (_isOfflineMode) {
+      AppSnackBars.info(
+        context,
+        'Mode offline: menandai dibaca membutuhkan koneksi internet.',
+      );
+      return;
+    }
 
     try {
       await _service.markAllAsRead();
@@ -91,7 +103,7 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
 
     final detailItem = Map<String, dynamic>.from(item);
 
-    if (id != null && !isRead) {
+    if (id != null && !isRead && !_isOfflineMode) {
       try {
         await _service.markAsRead(id);
 
@@ -135,7 +147,7 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
       builder: (_) => _buildNotificationDetailSheet(detailItem),
     );
 
-    if (!mounted) return;
+    if (!mounted || _isOfflineMode) return;
 
     await _loadNotifikasi();
   }
@@ -402,7 +414,9 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
         actions: [
           IconButton(
             tooltip: 'Tandai semua dibaca',
-            onPressed: _unreadCount > 0 ? _markAllAsRead : null,
+            onPressed: (_unreadCount > 0 && !_isOfflineMode)
+                ? _markAllAsRead
+                : null,
             icon: const Icon(Icons.done_all_outlined),
           ),
         ],
@@ -440,6 +454,13 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: [
+          if (_isOfflineMode)
+            OfflineBanner(
+              cachedAt: _cachedAt,
+              readOnlyHint: 'Status baca membutuhkan koneksi internet.',
+              onRetry: _loadNotifikasi,
+              margin: const EdgeInsets.only(bottom: 12),
+            ),
           _buildHeader(),
           const SizedBox(height: 48),
           AppEmptyStateWidget(
@@ -464,7 +485,18 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
       itemCount: _notifikasi.length + 1,
       itemBuilder: (context, index) {
         if (index == 0) {
-          return _buildHeader();
+          return Column(
+            children: [
+              if (_isOfflineMode)
+                OfflineBanner(
+                  cachedAt: _cachedAt,
+                  readOnlyHint: 'Status baca membutuhkan koneksi internet.',
+                  onRetry: _loadNotifikasi,
+                  margin: const EdgeInsets.only(bottom: 12),
+                ),
+              _buildHeader(),
+            ],
+          );
         }
 
         final item = _notifikasi[index - 1];

@@ -1,10 +1,27 @@
 import 'package:file_picker/file_picker.dart';
 
 import 'package:tassist/core/api_client.dart';
+import 'package:tassist/core/offline_app_cache.dart';
+import 'package:tassist/core/offline_fetch.dart';
 import 'package:tassist/model/lecturer_recommendation_model.dart';
 
 class MahasiswaService {
-  final ApiClient _client = ApiClient.instance;
+  MahasiswaService({
+    ApiClient? client,
+    OfflineAppCache? offlineCache,
+  })  : _client = client ?? ApiClient.instance,
+        _offlineCache = offlineCache ?? OfflineAppCache.instance;
+
+  final ApiClient _client;
+  final OfflineAppCache _offlineCache;
+
+  List<Map<String, dynamic>> _decodeMapList(Object? raw) {
+    if (raw is! List) return [];
+    return raw
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList();
+  }
 
   List<Map<String, dynamic>> _extractList(Map<String, dynamic> decoded) {
     final rootData = decoded['data'];
@@ -40,26 +57,50 @@ class MahasiswaService {
   Future<List<Map<String, dynamic>>> getBimbingan({
     int perPage = 10,
   }) async {
-    final decoded = await _client.get(
-      '/mahasiswa/bimbingan',
-      query: {'per_page': perPage},
-    );
+    final result = await getBimbinganWithCache(perPage: perPage);
+    return result.data;
+  }
 
-    return _extractList(decoded);
+  Future<CachedResult<List<Map<String, dynamic>>>> getBimbinganWithCache({
+    int perPage = 10,
+  }) {
+    return fetchWithCache<List<Map<String, dynamic>>>(
+      key: 'mahasiswa_bimbingan',
+      cache: _offlineCache,
+      remote: () async {
+        final decoded = await _client.get(
+          '/mahasiswa/bimbingan',
+          query: {'per_page': perPage},
+        );
+        return _extractList(decoded);
+      },
+      toJson: (list) => list,
+      fromJson: _decodeMapList,
+    );
   }
 
   Future<Map<String, dynamic>?> getActiveBimbingan() async {
-    final bimbinganList = await getBimbingan(perPage: 20);
+    final result = await getActiveBimbinganWithCache();
+    return result.data;
+  }
 
-    for (final item in bimbinganList) {
+  Future<CachedResult<Map<String, dynamic>?>> getActiveBimbinganWithCache() async {
+    final bimbinganResult = await getBimbinganWithCache(perPage: 20);
+
+    Map<String, dynamic>? active;
+    for (final item in bimbinganResult.data) {
       final status = item['status_bimbingan']?.toString().toLowerCase();
-
       if (status == 'aktif') {
-        return item;
+        active = item;
+        break;
       }
     }
 
-    return null;
+    return CachedResult<Map<String, dynamic>?>(
+      data: active,
+      isFromCache: bimbinganResult.isFromCache,
+      cachedAt: bimbinganResult.cachedAt,
+    );
   }
 
   Future<bool> hasActiveBimbingan() async {
@@ -172,31 +213,64 @@ class MahasiswaService {
     int dosenId, {
     String? tanggal,
   }) async {
-    final decoded = await _client.get(
-      '/mahasiswa/dosen/$dosenId/ketersediaan',
-      query: tanggal != null ? {'tanggal': tanggal} : null,
+    final result = await getDosenKetersediaanWithCache(
+      dosenId,
+      tanggal: tanggal,
     );
+    return result.data;
+  }
 
-    final data = decoded['data'];
-    if (data is Map<String, dynamic>) {
-      return data;
-    }
-    if (data is Map) {
-      return Map<String, dynamic>.from(data);
-    }
+  Future<CachedResult<Map<String, dynamic>>> getDosenKetersediaanWithCache(
+    int dosenId, {
+    String? tanggal,
+  }) {
+    final key = tanggal != null && tanggal.trim().isNotEmpty
+        ? 'mahasiswa_dosen_ketersediaan_${dosenId}_${tanggal.trim()}'
+        : 'mahasiswa_dosen_ketersediaan_$dosenId';
 
-    return {};
+    return fetchWithCache<Map<String, dynamic>>(
+      key: key,
+      cache: _offlineCache,
+      remote: () async {
+        final decoded = await _client.get(
+          '/mahasiswa/dosen/$dosenId/ketersediaan',
+          query: tanggal != null ? {'tanggal': tanggal} : null,
+        );
+
+        final data = decoded['data'];
+        if (data is Map<String, dynamic>) return data;
+        if (data is Map) return Map<String, dynamic>.from(data);
+        return {};
+      },
+      toJson: (data) => data,
+      fromJson: (json) =>
+          json is Map ? Map<String, dynamic>.from(json) : <String, dynamic>{},
+    );
   }
 
   Future<List<Map<String, dynamic>>> getJadwal({
     int perPage = 20,
   }) async {
-    final decoded = await _client.get(
-      '/mahasiswa/jadwal',
-      query: {'per_page': perPage},
-    );
+    final result = await getJadwalWithCache(perPage: perPage);
+    return result.data;
+  }
 
-    return _extractList(decoded);
+  Future<CachedResult<List<Map<String, dynamic>>>> getJadwalWithCache({
+    int perPage = 20,
+  }) {
+    return fetchWithCache<List<Map<String, dynamic>>>(
+      key: 'mahasiswa_jadwal',
+      cache: _offlineCache,
+      remote: () async {
+        final decoded = await _client.get(
+          '/mahasiswa/jadwal',
+          query: {'per_page': perPage},
+        );
+        return _extractList(decoded);
+      },
+      toJson: (list) => list,
+      fromJson: _decodeMapList,
+    );
   }
 
   Future<Map<String, dynamic>> ajukanJadwal({
@@ -230,42 +304,71 @@ class MahasiswaService {
   Future<Map<String, dynamic>> getProgres({
     int perPage = 5,
   }) async {
-    final decoded = await _client.get(
-      '/mahasiswa/progres',
-      query: {'per_page': perPage},
+    final result = await getProgresWithCache(perPage: perPage);
+    return result.data;
+  }
+
+  Future<CachedResult<Map<String, dynamic>>> getProgresWithCache({
+    int perPage = 5,
+  }) {
+    return fetchWithCache<Map<String, dynamic>>(
+      key: 'mahasiswa_progres',
+      cache: _offlineCache,
+      remote: () async {
+        final decoded = await _client.get(
+          '/mahasiswa/progres',
+          query: {'per_page': perPage},
+        );
+
+        final rootData = decoded['data'];
+
+        if (rootData is! Map<String, dynamic>) {
+          return {
+            'bimbingan_id': null,
+            'status_bimbingan': null,
+            'progres': <Map<String, dynamic>>[],
+          };
+        }
+
+        final progresRaw = rootData['progres'];
+
+        List<Map<String, dynamic>> progresList = [];
+
+        if (progresRaw is Map<String, dynamic> && progresRaw['data'] is List) {
+          progresList = (progresRaw['data'] as List)
+              .whereType<Map>()
+              .map((item) => Map<String, dynamic>.from(item))
+              .toList();
+        } else if (progresRaw is List) {
+          progresList = progresRaw
+              .whereType<Map>()
+              .map((item) => Map<String, dynamic>.from(item))
+              .toList();
+        }
+
+        return {
+          'bimbingan_id': rootData['bimbingan_id'],
+          'status_bimbingan': rootData['status_bimbingan'],
+          'progres': progresList,
+        };
+      },
+      toJson: (data) => data,
+      fromJson: (json) {
+        if (json is! Map) {
+          return {
+            'bimbingan_id': null,
+            'status_bimbingan': null,
+            'progres': <Map<String, dynamic>>[],
+          };
+        }
+        final map = Map<String, dynamic>.from(json);
+        return {
+          'bimbingan_id': map['bimbingan_id'],
+          'status_bimbingan': map['status_bimbingan'],
+          'progres': _decodeMapList(map['progres']),
+        };
+      },
     );
-
-    final rootData = decoded['data'];
-
-    if (rootData is! Map<String, dynamic>) {
-      return {
-        'bimbingan_id': null,
-        'status_bimbingan': null,
-        'progres': <Map<String, dynamic>>[],
-      };
-    }
-
-    final progresRaw = rootData['progres'];
-
-    List<Map<String, dynamic>> progresList = [];
-
-    if (progresRaw is Map<String, dynamic> && progresRaw['data'] is List) {
-      progresList = (progresRaw['data'] as List)
-          .whereType<Map>()
-          .map((item) => Map<String, dynamic>.from(item))
-          .toList();
-    } else if (progresRaw is List) {
-      progresList = progresRaw
-          .whereType<Map>()
-          .map((item) => Map<String, dynamic>.from(item))
-          .toList();
-    }
-
-    return {
-      'bimbingan_id': rootData['bimbingan_id'],
-      'status_bimbingan': rootData['status_bimbingan'],
-      'progres': progresList,
-    };
   }
 
   Future<List<Map<String, dynamic>>> getDokumen({

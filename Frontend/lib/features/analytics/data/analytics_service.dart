@@ -1,6 +1,8 @@
 // lib/features/analytics/data/analytics_service.dart
 
 import '../../../core/api_client.dart';
+import '../../../core/offline_app_cache.dart';
+import '../../../core/offline_fetch.dart';
 import '../model/risk_snapshot_model.dart';
 
 class DosenStudentRisk {
@@ -38,22 +40,51 @@ class DosenStudentRisk {
 }
 
 class AnalyticsService {
-  final ApiClient _client = ApiClient.instance;
+  AnalyticsService({
+    ApiClient? client,
+    OfflineAppCache? offlineCache,
+  })  : _client = client ?? ApiClient.instance,
+        _offlineCache = offlineCache ?? OfflineAppCache.instance;
+
+  final ApiClient _client;
+  final OfflineAppCache _offlineCache;
 
   /**
    * Fetch professor-scoped risk indicators for supervised students (T-26, F-ANL-04).
    */
   Future<List<DosenStudentRisk>> getDosenRiskIndicators() async {
-    final response = await _client.get('/dosen/analytics/risk');
-    final rootData = response['data'];
+    final result = await getDosenRiskIndicatorsWithCache();
+    return result.data;
+  }
 
-    if (rootData is List) {
-      return rootData
-          .whereType<Map>()
-          .map((item) => DosenStudentRisk.fromJson(Map<String, dynamic>.from(item)))
-          .toList();
-    }
+  Future<CachedResult<List<DosenStudentRisk>>> getDosenRiskIndicatorsWithCache() async {
+    final rawResult = await fetchWithCache<List<Map<String, dynamic>>>(
+      key: 'dosen_risk_indicators',
+      cache: _offlineCache,
+      remote: () async {
+        final response = await _client.get('/dosen/analytics/risk');
+        final rootData = response['data'];
+        if (rootData is List) {
+          return rootData
+              .whereType<Map>()
+              .map((item) => Map<String, dynamic>.from(item))
+              .toList();
+        }
+        return const <Map<String, dynamic>>[];
+      },
+      toJson: (rows) => rows,
+      fromJson: (json) => json is List
+          ? json
+              .whereType<Map>()
+              .map((item) => Map<String, dynamic>.from(item))
+              .toList()
+          : const <Map<String, dynamic>>[],
+    );
 
-    return const [];
+    return CachedResult<List<DosenStudentRisk>>(
+      data: rawResult.data.map(DosenStudentRisk.fromJson).toList(),
+      isFromCache: rawResult.isFromCache,
+      cachedAt: rawResult.cachedAt,
+    );
   }
 }

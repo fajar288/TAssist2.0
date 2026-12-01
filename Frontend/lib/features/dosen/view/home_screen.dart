@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:tassist/core/offline_fetch.dart';
 import 'package:tassist/features/dosen/data/dosen_service.dart';
 
 import 'package:tassist/app/app.dart';
@@ -13,6 +14,7 @@ import 'package:tassist/widgets/app_error_widget.dart';
 import 'package:tassist/widgets/app_skeleton_loader.dart';
 import 'package:tassist/widgets/custom_bottom_nav.dart';
 import 'package:tassist/widgets/custom_request_card.dart';
+import 'package:tassist/widgets/offline_banner.dart';
 import 'package:tassist/widgets/user_avatar_circle.dart';
 import 'counseling_detail_screen.dart';
 
@@ -27,6 +29,8 @@ class _HomeScreenState extends State<HomeScreen> {
   final DosenService _dosenService = DosenService();
 
   bool _isLoading = true;
+  bool _isOfflineMode = false;
+  DateTime? _cachedAt;
   String? _errorMessage;
 
   _DosenHeaderData _headerData = const _DosenHeaderData(
@@ -55,21 +59,29 @@ class _HomeScreenState extends State<HomeScreen> {
     });
 
     try {
-      final profileResponse = await _dosenService.getProfile();
-      final permohonanRows = await _dosenService.getPermohonanList(
+      final profileResult = await _dosenService.getProfileWithCache();
+      final permohonanResult = await _dosenService.getPermohonanListWithCache(
         perPage: 50,
       );
 
-      final requests = permohonanRows
+      final requests = permohonanResult.data
           .map(CounselingRequest.fromPermohonanJson)
           .toList();
+
+      final isOffline = profileResult.isFromCache || permohonanResult.isFromCache;
+      final syncAt = latestCachedAt([
+        if (profileResult.isFromCache) profileResult.cachedAt,
+        if (permohonanResult.isFromCache) permohonanResult.cachedAt,
+      ]);
 
       if (!mounted) return;
 
       setState(() {
-        _rawProfileData = profileResponse;
-        _headerData = _parseProfileResponse(profileResponse);
+        _rawProfileData = profileResult.data;
+        _headerData = _parseProfileResponse(profileResult.data);
         _requests = requests;
+        _isOfflineMode = isOffline;
+        _cachedAt = syncAt;
         _isLoading = false;
       });
     } catch (e) {
@@ -143,6 +155,16 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
 
             SliverToBoxAdapter(child: _buildFilterRow()),
+
+            if (_isOfflineMode && !_isLoading && _errorMessage == null)
+              SliverToBoxAdapter(
+                child: OfflineBanner(
+                  cachedAt: _cachedAt,
+                  readOnlyHint: 'Persetujuan permohonan membutuhkan koneksi internet.',
+                  onRetry: _loadDashboardData,
+                  margin: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+                ),
+              ),
 
             if (_isLoading)
               const SliverToBoxAdapter(

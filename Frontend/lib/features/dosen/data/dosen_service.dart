@@ -1,9 +1,26 @@
 import 'package:file_picker/file_picker.dart';
 
 import '../../../core/api_client.dart';
+import '../../../core/offline_app_cache.dart';
+import '../../../core/offline_fetch.dart';
 
 class DosenService {
-  final ApiClient _client = ApiClient.instance;
+  DosenService({
+    ApiClient? client,
+    OfflineAppCache? offlineCache,
+  })  : _client = client ?? ApiClient.instance,
+        _offlineCache = offlineCache ?? OfflineAppCache.instance;
+
+  final ApiClient _client;
+  final OfflineAppCache _offlineCache;
+
+  List<Map<String, dynamic>> _decodeMapList(Object? raw) {
+    if (raw is! List) return [];
+    return raw
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList();
+  }
 
   List<Map<String, dynamic>> _extractPaginatorList(Map<String, dynamic> decoded) {
     final rootData = decoded['data'];
@@ -26,6 +43,17 @@ class DosenService {
 
   Future<Map<String, dynamic>> getProfile() {
     return _client.get('/dosen/profile');
+  }
+
+  Future<CachedResult<Map<String, dynamic>>> getProfileWithCache() {
+    return fetchWithCache<Map<String, dynamic>>(
+      key: 'dosen_profile',
+      cache: _offlineCache,
+      remote: getProfile,
+      toJson: (data) => data,
+      fromJson: (json) =>
+          json is Map ? Map<String, dynamic>.from(json) : <String, dynamic>{},
+    );
   }
 
   Future<Map<String, dynamic>> getPermohonan({
@@ -51,6 +79,23 @@ class DosenService {
     );
 
     return _extractPaginatorList(decoded);
+  }
+
+  Future<CachedResult<List<Map<String, dynamic>>>> getPermohonanListWithCache({
+    String? status,
+    int perPage = 50,
+  }) {
+    final key = status != null && status.trim().isNotEmpty
+        ? 'dosen_permohonan_${status.trim().toLowerCase()}'
+        : 'dosen_permohonan';
+
+    return fetchWithCache<List<Map<String, dynamic>>>(
+      key: key,
+      cache: _offlineCache,
+      remote: () => getPermohonanList(status: status, perPage: perPage),
+      toJson: (rows) => rows,
+      fromJson: _decodeMapList,
+    );
   }
 
   Future<Map<String, dynamic>> terimaPermohonan(int id) {
@@ -94,8 +139,40 @@ class DosenService {
     return _extractPaginatorList(decoded);
   }
 
+  Future<CachedResult<List<Map<String, dynamic>>>>
+      getMahasiswaBimbinganListWithCache({
+    String? status,
+    int perPage = 30,
+  }) {
+    final key = status != null && status.trim().isNotEmpty
+        ? 'dosen_mahasiswa_bimbingan_${status.trim().toLowerCase()}'
+        : 'dosen_mahasiswa_bimbingan';
+
+    return fetchWithCache<List<Map<String, dynamic>>>(
+      key: key,
+      cache: _offlineCache,
+      remote: () =>
+          getMahasiswaBimbinganList(status: status, perPage: perPage),
+      toJson: (rows) => rows,
+      fromJson: _decodeMapList,
+    );
+  }
+
   Future<Map<String, dynamic>> getProgresMahasiswa(int bimbinganId) {
     return _client.get('/dosen/mahasiswa-bimbingan/$bimbinganId/progres');
+  }
+
+  Future<CachedResult<Map<String, dynamic>>> getProgresMahasiswaWithCache(
+    int bimbinganId,
+  ) {
+    return fetchWithCache<Map<String, dynamic>>(
+      key: 'dosen_progres_$bimbinganId',
+      cache: _offlineCache,
+      remote: () => getProgresMahasiswa(bimbinganId),
+      toJson: (data) => data,
+      fromJson: (json) =>
+          json is Map ? Map<String, dynamic>.from(json) : <String, dynamic>{},
+    );
   }
 
   Future<Map<String, dynamic>> updateProgresTA({
@@ -354,6 +431,23 @@ class DosenService {
     );
 
     return _extractPaginatorList(decoded);
+  }
+
+  Future<CachedResult<List<Map<String, dynamic>>>> getJadwalListWithCache({
+    String? status,
+    int perPage = 50,
+  }) {
+    final key = status != null && status.trim().isNotEmpty
+        ? 'dosen_jadwal_${status.trim().toLowerCase()}'
+        : 'dosen_jadwal';
+
+    return fetchWithCache<List<Map<String, dynamic>>>(
+      key: key,
+      cache: _offlineCache,
+      remote: () => getJadwalList(status: status, perPage: perPage),
+      toJson: (rows) => rows,
+      fromJson: _decodeMapList,
+    );
   }
 
   Future<Map<String, dynamic>> konfirmasiJadwal(

@@ -46,12 +46,12 @@ class _NotifikasiBellButtonState extends State<NotifikasiBellButton> {
     });
 
     try {
-      final count = await _service.getUnreadCount();
+      final result = await _service.getUnreadCountWithCache();
 
       if (!mounted) return;
 
       setState(() {
-        _unreadCount = count;
+        _unreadCount = result.data;
         _isLoading = false;
       });
     } catch (e) {

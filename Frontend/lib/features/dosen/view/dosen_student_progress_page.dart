@@ -6,6 +6,7 @@ import 'package:tassist/widgets/app_empty_state_widget.dart';
 import 'package:tassist/widgets/app_error_widget.dart';
 import 'package:tassist/widgets/app_skeleton_loader.dart';
 import 'package:tassist/widgets/app_snackbars.dart';
+import 'package:tassist/widgets/offline_banner.dart';
 
 class DosenStudentProgressPage extends StatefulWidget {
   final StudentModel student;
@@ -25,6 +26,8 @@ class _DosenStudentProgressPageState extends State<DosenStudentProgressPage> {
 
   bool _isLoading = true;
   bool _isSubmitting = false;
+  bool _isOfflineMode = false;
+  DateTime? _cachedAt;
   String? _errorMessage;
 
   Map<String, dynamic>? _data;
@@ -101,8 +104,9 @@ class _DosenStudentProgressPageState extends State<DosenStudentProgressPage> {
     });
 
     try {
-      final decoded = await _dosenService.getProgresMahasiswa(bimbinganId);
-      final rootData = decoded['data'];
+      final result =
+          await _dosenService.getProgresMahasiswaWithCache(bimbinganId);
+      final rootData = result.data['data'];
 
       final data = rootData is Map<String, dynamic>
           ? rootData
@@ -122,6 +126,8 @@ class _DosenStudentProgressPageState extends State<DosenStudentProgressPage> {
       setState(() {
         _data = data;
         _progressList = progres;
+        _isOfflineMode = result.isFromCache;
+        _cachedAt = result.cachedAt;
         _isLoading = false;
       });
     } catch (e) {
@@ -217,6 +223,14 @@ class _DosenStudentProgressPageState extends State<DosenStudentProgressPage> {
                   padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
                   child: Column(
                     children: [
+                      if (_isOfflineMode)
+                        OfflineBanner(
+                          cachedAt: _cachedAt,
+                          readOnlyHint:
+                              'Pembaruan progres dan checklist membutuhkan koneksi internet.',
+                          onRetry: _loadProgress,
+                          margin: const EdgeInsets.only(bottom: 14),
+                        ),
                       _buildProgressOverview(),
                       const SizedBox(height: 14),
                       _buildActionButtons(),
@@ -435,11 +449,12 @@ class _DosenStudentProgressPageState extends State<DosenStudentProgressPage> {
   }
 
   Widget _buildActionButtons() {
+    final disabled = _isSubmitting || _isOfflineMode;
     return Row(
       children: [
         Expanded(
           child: ElevatedButton.icon(
-            onPressed: _isSubmitting ? null : _showUpdateProgressSheet,
+            onPressed: disabled ? null : _showUpdateProgressSheet,
             icon: const Icon(Icons.trending_up_outlined),
             label: const Text('Perbarui Progres'),
             style: ElevatedButton.styleFrom(
@@ -455,12 +470,17 @@ class _DosenStudentProgressPageState extends State<DosenStudentProgressPage> {
         const SizedBox(width: 10),
         Expanded(
           child: OutlinedButton.icon(
-            onPressed: _isSubmitting ? null : () => _showChecklistSheet(),
+            onPressed: disabled ? null : () => _showChecklistSheet(),
             icon: const Icon(Icons.playlist_add_check_outlined),
             label: const Text('Tambah Checklist'),
             style: OutlinedButton.styleFrom(
               foregroundColor: AppTheme.primaryOf(context),
-              side: BorderSide(color: AppTheme.primaryOf(context), width: 1.4),
+              side: BorderSide(
+                color: disabled
+                    ? AppTheme.cardBorderOf(context)
+                    : AppTheme.primaryOf(context),
+                width: 1.4,
+              ),
               padding: const EdgeInsets.symmetric(vertical: 14),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(AppTheme.radiusMd),
@@ -541,7 +561,7 @@ class _DosenStudentProgressPageState extends State<DosenStudentProgressPage> {
           Checkbox(
             value: done,
             activeColor: AppTheme.primaryOf(context),
-            onChanged: id == null || _isSubmitting
+            onChanged: id == null || _isSubmitting || _isOfflineMode
                 ? null
                 : (value) => _toggleChecklist(item, value == true),
           ),
@@ -595,6 +615,7 @@ class _DosenStudentProgressPageState extends State<DosenStudentProgressPage> {
             ),
           ),
           PopupMenuButton<String>(
+            enabled: !_isOfflineMode && !_isSubmitting,
             onSelected: (value) {
               if (value == 'edit') {
                 _showChecklistSheet(existing: item);
@@ -722,6 +743,7 @@ class _DosenStudentProgressPageState extends State<DosenStudentProgressPage> {
   }
 
   Future<void> _showUpdateProgressSheet() async {
+    if (_isOfflineMode) return;
     final latest = _latestProgress;
 
     final percentController = TextEditingController(
@@ -916,6 +938,7 @@ class _DosenStudentProgressPageState extends State<DosenStudentProgressPage> {
   Future<void> _showChecklistSheet({
     Map<String, dynamic>? existing,
   }) async {
+    if (_isOfflineMode) return;
     final isEdit = existing != null;
 
     final titleController = TextEditingController(
@@ -1183,6 +1206,7 @@ class _DosenStudentProgressPageState extends State<DosenStudentProgressPage> {
     Map<String, dynamic> item,
     bool done,
   ) async {
+    if (_isOfflineMode) return;
     final id = _checklistId(item);
 
     if (id == null) {
@@ -1226,6 +1250,7 @@ class _DosenStudentProgressPageState extends State<DosenStudentProgressPage> {
   }
 
   Future<void> _confirmDeleteChecklist(Map<String, dynamic> item) async {
+    if (_isOfflineMode) return;
     final id = _checklistId(item);
 
     if (id == null) {

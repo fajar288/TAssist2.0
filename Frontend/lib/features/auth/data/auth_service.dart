@@ -7,13 +7,17 @@ import 'package:google_sign_in/google_sign_in.dart';
 import '../../../core/api_client.dart';
 import '../../../core/api_config.dart';
 import '../../../core/fcm_service.dart';
+import '../../../core/offline_app_cache.dart';
+import '../../../core/offline_fetch.dart';
 
 class AuthService {
   AuthService({
     ApiClient? client,
     FlutterSecureStorage? storage,
+    OfflineAppCache? offlineCache,
   })  : _client = client ?? ApiClient.instance,
-        _storage = storage ?? const FlutterSecureStorage() {
+        _storage = storage ?? const FlutterSecureStorage(),
+        _offlineCache = offlineCache ?? OfflineAppCache.instance {
     // On an unrecoverable 401 the ApiClient clears the session itself; this
     // hook keeps the previous behaviour of also signing out of Google.
     _client.onSessionExpired = _signOutGoogleQuietly;
@@ -21,6 +25,7 @@ class AuthService {
 
   final FlutterSecureStorage _storage;
   final ApiClient _client;
+  final OfflineAppCache _offlineCache;
 
   static bool _isGoogleInitialized = false;
   static Future<void>? _googleInitFuture;
@@ -247,11 +252,31 @@ class AuthService {
     if (token == null) return null;
 
     try {
-      return await _client.get('/profile');
+      final result = await getProfileWithCache();
+      return result.data;
     } catch (e) {
       debugPrint('AuthService: getProfile failed: $e');
       return null;
     }
+  }
+
+  Future<CachedResult<Map<String, dynamic>?>> getProfileWithCache() async {
+    final token = await getToken();
+    if (token == null) {
+      return const CachedResult<Map<String, dynamic>?>(
+        data: null,
+        isFromCache: false,
+      );
+    }
+
+    return fetchWithCache<Map<String, dynamic>?>(
+      key: 'auth_profile',
+      cache: _offlineCache,
+      remote: () => _client.get('/profile'),
+      toJson: (data) => data,
+      fromJson: (json) =>
+          json is Map ? Map<String, dynamic>.from(json) : null,
+    );
   }
 
   Future<AuthResult> completeMahasiswaProfile({
@@ -438,6 +463,7 @@ class AuthService {
     await _signOutGoogleQuietly();
 
     await _client.tokenStore.clearAll();
+    await _offlineCache.clearAll();
   }
 
   Future<void> _signOutGoogleQuietly() async {

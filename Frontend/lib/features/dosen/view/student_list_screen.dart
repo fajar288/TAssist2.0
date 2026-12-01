@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:tassist/core/offline_fetch.dart';
 import 'package:tassist/features/analytics/data/analytics_service.dart';
 import 'package:tassist/features/analytics/model/risk_snapshot_model.dart';
 import 'package:tassist/features/dosen/data/dosen_service.dart';
@@ -9,6 +10,7 @@ import 'package:tassist/widgets/app_empty_state_widget.dart';
 import 'package:tassist/widgets/app_error_widget.dart';
 import 'package:tassist/widgets/app_skeleton_loader.dart';
 import 'package:tassist/widgets/custom_bottom_nav.dart';
+import 'package:tassist/widgets/offline_banner.dart';
 import 'package:tassist/widgets/student_card.dart';
 
 import 'student_detail_screen.dart';
@@ -32,6 +34,8 @@ class _StudentListPageState extends State<StudentListPage>
 
   String _selectedFilter = 'All';
   bool _isLoading = true;
+  bool _isOfflineMode = false;
+  DateTime? _cachedAt;
   String? _errorMessage;
 
   late AnimationController _headerAnimController;
@@ -72,24 +76,35 @@ class _StudentListPageState extends State<StudentListPage>
     });
 
     try {
-      final rows = await _dosenService.getMahasiswaBimbinganList(perPage: 50);
-      final students = rows
+      final studentsResult =
+          await _dosenService.getMahasiswaBimbinganListWithCache(perPage: 50);
+      final students = studentsResult.data
           .map((item) => StudentModel.fromBimbinganJson(item))
           .toList();
 
+      CachedResult<List<DosenStudentRisk>>? riskResult;
       try {
-        final riskItems = await _analyticsService.getDosenRiskIndicators();
-        for (final item in riskItems) {
+        riskResult = await _analyticsService.getDosenRiskIndicatorsWithCache();
+        for (final item in riskResult.data) {
           _riskMap[item.bimbinganId.toString()] = item.risiko;
         }
       } catch (_) {
         // Fallback jika belum ada kalkulasi risiko atau offline
       }
 
+      final isOffline =
+          studentsResult.isFromCache || (riskResult?.isFromCache ?? false);
+      final syncAt = latestCachedAt([
+        if (studentsResult.isFromCache) studentsResult.cachedAt,
+        if (riskResult?.isFromCache == true) riskResult?.cachedAt,
+      ]);
+
       if (!mounted) return;
 
       setState(() {
         _allStudents = students;
+        _isOfflineMode = isOffline;
+        _cachedAt = syncAt;
         _isLoading = false;
       });
 
@@ -145,6 +160,12 @@ class _StudentListPageState extends State<StudentListPage>
           _buildSearchBar(context),
           const SizedBox(height: 12),
           _buildFilterRow(context),
+          if (_isOfflineMode && !_isLoading && _errorMessage == null)
+            OfflineBanner(
+              cachedAt: _cachedAt,
+              onRetry: _loadStudents,
+              margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+            ),
           const SizedBox(height: 8),
           Expanded(
             child: _isLoading
