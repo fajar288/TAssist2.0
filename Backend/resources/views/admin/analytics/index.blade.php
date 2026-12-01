@@ -70,25 +70,25 @@
     <div class="rounded-2xl p-5 border theme-card space-y-4">
         <h3 class="text-base font-bold theme-text-main">Supervision Funnel</h3>
         <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
-            <div class="p-4 rounded-xl bg-slate-50 border theme-border-soft text-center">
+            <div class="p-4 rounded-xl theme-bg-input border theme-border-soft text-center">
                 <p class="text-xs theme-text-muted font-semibold uppercase">Permohonan</p>
                 <p class="text-xl font-bold theme-text-main mt-1">{{ $totalPermohonan }}</p>
             </div>
-            <div class="p-4 rounded-xl bg-blue-50/50 border border-blue-100 text-center">
-                <p class="text-xs text-blue-600 font-semibold uppercase">Diterima</p>
-                <p class="text-xl font-bold text-blue-900 mt-1">{{ $totalDiterima }}</p>
+            <div class="p-4 rounded-xl bg-[var(--color-primary-soft)] border theme-border-soft text-center">
+                <p class="text-xs text-[var(--color-accent)] font-semibold uppercase">Diterima</p>
+                <p class="text-xl font-bold theme-text-main mt-1">{{ $totalDiterima }}</p>
             </div>
-            <div class="p-4 rounded-xl bg-indigo-50/50 border border-indigo-100 text-center">
-                <p class="text-xs text-indigo-600 font-semibold uppercase">Bimbingan Aktif</p>
-                <p class="text-xl font-bold text-indigo-900 mt-1">{{ $totalAktif }}</p>
+            <div class="p-4 rounded-xl bg-[var(--color-primary-soft)] border theme-border-soft text-center">
+                <p class="text-xs text-[var(--color-primary)] font-semibold uppercase">Bimbingan Aktif</p>
+                <p class="text-xl font-bold theme-text-main mt-1">{{ $totalAktif }}</p>
             </div>
-            <div class="p-4 rounded-xl bg-red-50/50 border border-red-100 text-center">
-                <p class="text-xs text-red-600 font-semibold uppercase">Sedang Berisiko</p>
-                <p class="text-xl font-bold text-red-900 mt-1">{{ $atRiskCount }}</p>
+            <div class="p-4 rounded-xl bg-[var(--color-error-bg)] border border-[var(--color-error-border)] text-center">
+                <p class="text-xs text-[var(--color-error-text)] font-semibold uppercase">Sedang Berisiko</p>
+                <p class="text-xl font-bold text-[var(--color-error-text)] mt-1">{{ $atRiskCount }}</p>
             </div>
-            <div class="p-4 rounded-xl bg-emerald-50/50 border border-emerald-100 text-center">
-                <p class="text-xs text-emerald-600 font-semibold uppercase">Tuntas / Selesai</p>
-                <p class="text-xl font-bold text-emerald-900 mt-1">{{ $totalSelesai }}</p>
+            <div class="p-4 rounded-xl bg-[var(--color-success-bg)] border border-[var(--color-success-border)] text-center">
+                <p class="text-xs text-[var(--color-success-text)] font-semibold uppercase">Tuntas / Selesai</p>
+                <p class="text-xl font-bold text-[var(--color-success-text)] mt-1">{{ $totalSelesai }}</p>
             </div>
         </div>
     </div>
@@ -103,19 +103,19 @@
                     <thead>
                         <tr class="border-b theme-border-soft text-xs uppercase theme-text-muted">
                             <th class="py-2.5 px-3">Program Studi</th>
-                            <th class="py-2.5 px-3 text-center text-emerald-600">Aman</th>
-                            <th class="py-2.5 px-3 text-center text-amber-600">Perhatian</th>
-                            <th class="py-2.5 px-3 text-center text-red-600">Berisiko</th>
+                            <th class="py-2.5 px-3 text-center text-[var(--color-success-text)]">Aman</th>
+                            <th class="py-2.5 px-3 text-center text-[#FFB900]">Perhatian</th>
+                            <th class="py-2.5 px-3 text-center text-[var(--color-error-text)]">Berisiko</th>
                             <th class="py-2.5 px-3 text-right">Total</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y theme-border-soft">
                         @forelse($distribution as $prodiName => $counts)
-                            <tr class="hover:bg-slate-50/50 transition">
+                            <tr class="hover:bg-[var(--color-hover)] transition">
                                 <td class="py-2.5 px-3 font-medium theme-text-main">{{ $prodiName }}</td>
-                                <td class="py-2.5 px-3 text-center font-bold text-emerald-700">{{ $counts['aman'] }}</td>
-                                <td class="py-2.5 px-3 text-center font-bold text-amber-700">{{ $counts['perlu_perhatian'] }}</td>
-                                <td class="py-2.5 px-3 text-center font-bold text-red-700">{{ $counts['berisiko'] }}</td>
+                                <td class="py-2.5 px-3 text-center font-bold text-[var(--color-success-text)]">{{ $counts['aman'] }}</td>
+                                <td class="py-2.5 px-3 text-center font-bold text-[#FFB900]">{{ $counts['perlu_perhatian'] }}</td>
+                                <td class="py-2.5 px-3 text-center font-bold text-[var(--color-error-text)]">{{ $counts['berisiko'] }}</td>
                                 <td class="py-2.5 px-3 text-right font-bold theme-text-main">{{ $counts['total'] }}</td>
                             </tr>
                         @empty
@@ -134,7 +134,7 @@
             <div class="overflow-x-auto max-h-72 overflow-y-auto">
                 <table class="w-full text-left text-sm">
                     <thead>
-                        <tr class="border-b theme-border-soft text-xs uppercase theme-text-muted sticky top-0 bg-white">
+                        <tr class="border-b theme-border-soft text-xs uppercase theme-text-muted sticky top-0 theme-bg-card">
                             <th class="py-2.5 px-3">Dosen</th>
                             <th class="py-2.5 px-3 text-center">Anotasi Selesai</th>
                             <th class="py-2.5 px-3 text-right">Rata-rata Durasi</th>
@@ -142,14 +142,14 @@
                     </thead>
                     <tbody class="divide-y theme-border-soft">
                         @forelse($revisionCycles as $item)
-                            <tr class="hover:bg-slate-50/50 transition">
+                            <tr class="hover:bg-[var(--color-hover)] transition">
                                 <td class="py-2.5 px-3">
                                     <p class="font-medium theme-text-main">{{ $item['nama'] }}</p>
                                     <p class="text-xs theme-text-subtle">NID: {{ $item['nid'] ?: '-' }}</p>
                                 </td>
-                                <td class="py-2.5 px-3 text-center font-bold">{{ $item['resolved'] }}</td>
+                                <td class="py-2.5 px-3 text-center font-bold theme-text-main">{{ $item['resolved'] }}</td>
                                 <td class="py-2.5 px-3 text-right">
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold {{ $item['avg_days'] > 7 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-800' }}">
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold {{ $item['avg_days'] > 7 ? 'bg-[rgba(255,185,0,0.15)] text-[#FFB900]' : 'theme-bg-input theme-text-main' }}">
                                         {{ $item['avg_days'] }} hari
                                     </span>
                                 </td>
@@ -195,7 +195,7 @@
                             $signals = is_string($row->sinyal) ? json_decode($row->sinyal, true) : $row->sinyal;
                             $topSignal = collect($signals)->sortByDesc('kontribusi')->first();
                         @endphp
-                        <tr class="hover:bg-slate-50/50 transition">
+                        <tr class="hover:bg-[var(--color-hover)] transition">
                             <td class="py-3 px-3">
                                 <p class="font-bold theme-text-main">{{ $row->nama_mahasiswa }}</p>
                                 <p class="text-xs theme-text-muted">{{ $row->nim }} &bull; {{ $row->prodi }}</p>
@@ -204,18 +204,18 @@
                                 <p class="font-medium theme-text-main">{{ $row->nama_dosen }}</p>
                             </td>
                             <td class="py-3 px-3 text-center">
-                                <span class="text-lg font-extrabold {{ $row->skor >= 70 ? 'text-red-600' : 'text-amber-600' }}">
+                                <span class="text-lg font-extrabold {{ $row->skor >= 70 ? 'text-[var(--color-error-text)]' : 'text-[#FFB900]' }}">
                                     {{ $row->skor }}
                                 </span>
-                                <span class="text-[10px] text-slate-400 block">/ 100</span>
+                                <span class="text-[10px] theme-text-subtle block">/ 100</span>
                             </td>
                             <td class="py-3 px-3 text-center">
                                 @if($row->level === 'berisiko')
-                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-red-100 text-red-800">
+                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-[var(--color-error-bg)] text-[var(--color-error-text)]">
                                         Berisiko
                                     </span>
                                 @else
-                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
+                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-[rgba(255,185,0,0.15)] text-[#FFB900]">
                                         Perlu Perhatian
                                     </span>
                                 @endif
@@ -223,15 +223,15 @@
                             <td class="py-3 px-3">
                                 @if($topSignal)
                                     <p class="text-xs font-semibold theme-text-main">{{ $topSignal['deskripsi'] }}</p>
-                                    <p class="text-[11px] text-slate-500">Kontribusi: +{{ $topSignal['kontribusi'] }} poin (bobot {{ round($topSignal['bobot'] * 100) }}%)</p>
+                                    <p class="text-[11px] theme-text-muted">Kontribusi: +{{ $topSignal['kontribusi'] }} poin (bobot {{ round($topSignal['bobot'] * 100) }}%)</p>
                                 @else
-                                    <span class="text-xs text-slate-400">-</span>
+                                    <span class="text-xs theme-text-subtle">-</span>
                                 @endif
                             </td>
                             <td class="py-3 px-3 text-right">
                                 <a href="{{ route('admin.analytics.trend', $row->bimbingan_id) }}"
-                                   class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border theme-border-soft text-xs font-semibold theme-text-main hover:bg-slate-100 transition">
-                                    <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                   class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border theme-border-soft text-xs font-semibold theme-text-main hover:bg-[var(--color-hover)] transition">
+                                    <svg class="w-3.5 h-3.5 theme-text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
                                     </svg>
                                     Riwayat Tren

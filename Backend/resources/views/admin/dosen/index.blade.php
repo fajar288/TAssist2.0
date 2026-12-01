@@ -311,7 +311,7 @@
 
                 <div>
                     <label class="{{ $labelClass }}">NID <span class="text-red-400">*</span></label>
-                    <input type="text" name="nid" value="{{ old('nid') }}" required class="{{ $inputClass }}">
+                    <input type="text" name="nid" value="{{ old('nid') }}" inputmode="numeric" pattern="[0-9]{5,20}" title="NID harus berupa 5-20 digit angka" required class="{{ $inputClass }}">
                 </div>
 
                 <div>
@@ -397,7 +397,7 @@
 
                 <div>
                     <label class="{{ $labelClass }}">NID <span class="text-red-400">*</span></label>
-                    <input type="text" name="nid" id="edit_dosen_nid" required class="{{ $inputClass }}">
+                    <input type="text" name="nid" id="edit_dosen_nid" inputmode="numeric" required class="{{ $inputClass }}">
                 </div>
 
                 <div>

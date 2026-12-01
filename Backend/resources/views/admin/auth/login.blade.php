@@ -66,7 +66,7 @@
 
             <!-- Email -->
             <div>
-                <label for="email" class="block text-sm mb-2 theme-text-muted font-medium"
+                <label for="email" class="block text-sm mb-2 theme-text-muted font-medium">
                     Email Address
                 </label>
                 <input

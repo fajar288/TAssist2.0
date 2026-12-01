@@ -53,25 +53,25 @@
                 <div>
                     <label class="block text-xs font-semibold theme-text-muted mb-1">α · Kemiripan Topik (TF-IDF)</label>
                     <input type="number" step="0.01" min="0" max="1" name="bobot_kemiripan" x-model="alpha" required
-                           class="w-full text-sm rounded-xl border theme-border-soft px-3 py-2 bg-white text-slate-900 font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                           class="w-full text-sm rounded-xl border px-3 py-2 theme-input font-mono outline-none">
                 </div>
 
                 <div>
                     <label class="block text-xs font-semibold theme-text-muted mb-1">β · Ketersediaan Kuota</label>
                     <input type="number" step="0.01" min="0" max="1" name="bobot_kuota" x-model="beta" required
-                           class="w-full text-sm rounded-xl border theme-border-soft px-3 py-2 bg-white text-slate-900 font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                           class="w-full text-sm rounded-xl border px-3 py-2 theme-input font-mono outline-none">
                 </div>
 
                 <div>
                     <label class="block text-xs font-semibold theme-text-muted mb-1">γ · Beban Aktif Rendah</label>
                     <input type="number" step="0.01" min="0" max="1" name="bobot_beban" x-model="gamma" required
-                           class="w-full text-sm rounded-xl border theme-border-soft px-3 py-2 bg-white text-slate-900 font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                           class="w-full text-sm rounded-xl border px-3 py-2 theme-input font-mono outline-none">
                 </div>
 
                 <div>
                     <label class="block text-xs font-semibold theme-text-muted mb-1">Ambang Log Skor Rendah (T-52)</label>
                     <input type="number" step="0.01" min="0" max="1" name="ambang_skor_rendah" x-model="threshold" required
-                           class="w-full text-sm rounded-xl border theme-border-soft px-3 py-2 bg-white text-slate-900 font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                           class="w-full text-sm rounded-xl border px-3 py-2 theme-input font-mono outline-none">
                 </div>
             </div>
 
@@ -116,7 +116,7 @@
                             <td class="py-3 pr-4">
                                 <div class="flex flex-wrap gap-1">
                                     @foreach(($log->kata_kunci_stemmed ?? []) as $kw)
-                                        <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[11px]">{{ $kw }}</span>
+                                        <span class="px-2 py-0.5 rounded theme-bg-input theme-text-main border theme-border-soft font-mono text-[11px]">{{ $kw }}</span>
                                     @endforeach
                                 </div>
                             </td>

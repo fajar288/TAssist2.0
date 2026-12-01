@@ -16,11 +16,15 @@ class DosenController extends Controller
     public function index(Request $request)
     {
         $query = Dosen::with('user')
-        ->when($request->filled('search'), fn($q) =>
-            $q->whereHas('user', fn($u) =>
-                $u->where('nama', 'like', '%'.$request->search.'%')
-            )->orWhere('nid', 'like', '%'.$request->search.'%')
-        )
+        ->when($request->filled('search'), function ($q) use ($request) {
+            $search = '%' . $request->search . '%';
+            $q->where(function ($sub) use ($search) {
+                $sub->whereHas('user', fn ($u) =>
+                    $u->where('nama', 'like', $search)
+                      ->orWhere('email', 'like', $search)
+                )->orWhere('nid', 'like', $search);
+            });
+        })
         ->when($request->filled('bidang_keahlian'), fn($q) =>
             $q->where('bidang_keahlian', 'like', '%'.$request->bidang_keahlian.'%')
         )
@@ -55,18 +59,13 @@ class DosenController extends Controller
     return view('admin.dosen.index', compact('dosen', 'bidangKeahlianList'));
     }
 
-    public function create()
-    {
-        return view('admin.dosen.create');
-    }
-
     public function store(Request $request)
     {
         $request->validate([
             'nama'            => 'required|string|max:255',
             'email'           => 'required|email|unique:users,email',
             'password'        => 'required|string|min:8',
-            'nid'             => 'required|string|unique:dosen,nid',
+            'nid'             => 'required|string|numeric|digits_between:5,20|unique:dosen,nid',
             'bidang_keahlian' => 'nullable|string|max:255',
             'kuota_bimbingan' => 'required|integer|min:0',
             'profil_singkat'  => 'nullable|string|max:1000',
@@ -99,20 +98,19 @@ class DosenController extends Controller
         }
     }
 
-    public function edit(int $id)
-    {
-        $dosen = Dosen::with('user')->findOrFail($id);
-        return view('admin.dosen.edit', compact('dosen'));
-    }
-
     public function update(Request $request, int $id)
     {
         $dosen = Dosen::with('user')->findOrFail($id);
 
+        $nidRules = ['required', 'string', Rule::unique('dosen', 'nid')->ignore($id, 'dosen_id')];
+        if ((string) $request->input('nid') !== (string) $dosen->nid) {
+            array_splice($nidRules, 2, 0, ['numeric', 'digits_between:5,20']);
+        }
+
         $request->validate([
             'nama'            => 'required|string|max:255',
             'email'           => ['required','email', Rule::unique('users','email')->ignore($dosen->user_id,'user_id')],
-            'nid'             => ['required','string', Rule::unique('dosen','nid')->ignore($id,'dosen_id')],
+            'nid'             => $nidRules,
             'bidang_keahlian' => 'nullable|string|max:255',
             'kuota_bimbingan' => 'required|integer|min:0',
             'profil_singkat'  => 'nullable|string|max:1000',

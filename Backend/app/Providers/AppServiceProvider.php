@@ -16,7 +16,9 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
+use App\Services\AdminNotificationService;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -91,6 +93,16 @@ class AppServiceProvider extends ServiceProvider
                     'message' => 'Terlalu banyak percobaan persetujuan Berita Acara. Silakan coba lagi nanti.',
                 ], 429, $headers);
             });
+        });
+
+        // T-97: Real DB notifications for Admin Web navbar & panel
+        View::composer(['components.navbar', 'components.notification-panel'], function ($view) {
+            if (session()->has('admin_user')) {
+                $notifData = app(AdminNotificationService::class)->getNotifications();
+                $view->with('adminNotifications', $notifData['items'])
+                     ->with('adminUnreadCount', $notifData['unread_count'])
+                     ->with('adminReadCount', $notifData['read_count']);
+            }
         });
     }
 }

@@ -31,10 +31,15 @@ class AdminMahasiswaController extends Controller
             )
             ->when(
                 $request->filled('search'),
-                fn($q) => $q->whereHas('user', function ($u) use ($request) {
-                    $u->where('nama', 'like', '%' . $request->search . '%')
-                      ->orWhere('email', 'like', '%' . $request->search . '%');
-                })->orWhere('nim', 'like', '%' . $request->search . '%')
+                function ($q) use ($request) {
+                    $search = '%' . $request->search . '%';
+                    $q->where(function ($sub) use ($search) {
+                        $sub->whereHas('user', function ($u) use ($search) {
+                            $u->where('nama', 'like', $search)
+                              ->orWhere('email', 'like', $search);
+                        })->orWhere('nim', 'like', $search);
+                    });
+                }
             )
             ->orderByDesc('created_at')
             ->paginate($request->get('per_page', 15));
@@ -47,11 +52,11 @@ class AdminMahasiswaController extends Controller
             'topik_ta'     => $m->topik_ta,
             'judul_ta'     => $m->judul_ta,
             'user'         => [
-                'user_id'     => $m->user->user_id,
-                'nama'        => $m->user->nama,
-                'email'       => $m->user->email,
-                'status_akun' => $m->user->status_akun,
-                'created_at'  => $m->user->created_at->format('Y-m-d H:i:s'),
+                'user_id'     => $m->user?->user_id,
+                'nama'        => $m->user?->nama,
+                'email'       => $m->user?->email,
+                'status_akun' => $m->user?->status_akun,
+                'created_at'  => $m->user?->created_at?->format('Y-m-d H:i:s'),
             ],
         ]);
 
@@ -61,13 +66,15 @@ class AdminMahasiswaController extends Controller
     // POST /api/admin/mahasiswa
     public function store(Request $request): JsonResponse
     {
+        $maxAngkatan = (int) date('Y') + 1;
+
         $request->validate([
             'nama'     => 'required|string|max:255',
             'email'    => 'required|email|unique:users,email',
             'password' => 'required|string|min:8',
-            'nim'      => 'required|string|unique:mahasiswa,nim',
+            'nim'      => 'required|string|numeric|digits_between:5,20|unique:mahasiswa,nim',
             'prodi'    => 'required|string|max:255',
-            'angkatan' => 'required|integer|min:2000|max:' . date('Y'),
+            'angkatan' => "required|integer|min:2000|max:{$maxAngkatan}",
             'topik_ta' => 'nullable|string|max:500',
             'judul_ta' => 'nullable|string|max:500',
         ]);

@@ -16,39 +16,47 @@ class MahasiswaController extends Controller
     public function index(Request $request)
     {
         $mahasiswa = Mahasiswa::with('user')
-            ->when($request->filled('search'), fn($q) =>
-                $q->whereHas('user', fn($u) =>
-                    $u->where('nama', 'like', '%'.$request->search.'%')
-                      ->orWhere('email', 'like', '%'.$request->search.'%')
-                )->orWhere('nim', 'like', '%'.$request->search.'%')
-            )
-            ->when($request->filled('prodi'), fn($q) =>
+            ->when($request->filled('search'), function ($q) use ($request) {
+                $search = '%' . $request->search . '%';
+                $q->where(function ($sub) use ($search) {
+                    $sub->whereHas('user', fn ($u) =>
+                        $u->where('nama', 'like', $search)
+                          ->orWhere('email', 'like', $search)
+                    )->orWhere('nim', 'like', $search);
+                });
+            })
+            ->when($request->filled('prodi'), fn ($q) =>
                 $q->where('prodi', $request->prodi)
             )
-            ->when($request->filled('angkatan'), fn($q) =>
+            ->when($request->filled('angkatan'), fn ($q) =>
                 $q->where('angkatan', $request->angkatan)
             )
             ->orderByDesc('created_at')
             ->paginate(15)
             ->withQueryString();
 
-        return view('admin.mahasiswa.index', compact('mahasiswa'));
-    }
+        $prodiList = collect(config('tassist.prodi_list', []))
+            ->merge(Mahasiswa::whereNotNull('prodi')->distinct()->pluck('prodi'))
+            ->map(fn ($p) => trim((string) $p))
+            ->filter()
+            ->unique()
+            ->sort()
+            ->values();
 
-    public function create()
-    {
-        return view('admin.mahasiswa.create');
+        return view('admin.mahasiswa.index', compact('mahasiswa', 'prodiList'));
     }
 
     public function store(Request $request)
     {
+        $maxAngkatan = (int) date('Y') + 1;
+
         $request->validate([
             'nama'     => 'required|string|max:255',
             'email'    => 'required|email|unique:users,email',
             'password' => 'required|string|min:8',
-            'nim'      => 'required|string|unique:mahasiswa,nim',
+            'nim'      => 'required|string|numeric|digits_between:5,20|unique:mahasiswa,nim',
             'prodi'    => 'required|string|max:255',
-            'angkatan' => 'required|integer|min:2000|max:'.date('Y'),
+            'angkatan' => "required|integer|min:2000|max:{$maxAngkatan}",
             'topik_ta' => 'nullable|string|max:500',
             'judul_ta' => 'nullable|string|max:500',
         ]);
@@ -82,22 +90,22 @@ class MahasiswaController extends Controller
         }
     }
 
-    public function edit(int $id)
-    {
-        $mahasiswa = Mahasiswa::with('user')->findOrFail($id);
-        return view('admin.mahasiswa.edit', compact('mahasiswa'));
-    }
-
     public function update(Request $request, int $id)
     {
         $mahasiswa = Mahasiswa::with('user')->findOrFail($id);
+        $maxAngkatan = (int) date('Y') + 1;
+
+        $nimRules = ['required', 'string', Rule::unique('mahasiswa', 'nim')->ignore($id, 'mahasiswa_id')];
+        if ((string) $request->input('nim') !== (string) $mahasiswa->nim) {
+            array_splice($nimRules, 2, 0, ['numeric', 'digits_between:5,20']);
+        }
 
         $request->validate([
             'nama'        => 'required|string|max:255',
             'email'       => ['required','email', Rule::unique('users','email')->ignore($mahasiswa->user_id, 'user_id')],
-            'nim'         => ['required','string', Rule::unique('mahasiswa','nim')->ignore($id, 'mahasiswa_id')],
+            'nim'         => $nimRules,
             'prodi'       => 'required|string|max:255',
-            'angkatan'    => 'required|integer|min:2000|max:'.date('Y'),
+            'angkatan'    => "required|integer|min:2000|max:{$maxAngkatan}",
             'topik_ta'    => 'nullable|string|max:500',
             'judul_ta'    => 'nullable|string|max:500',
             'status_akun' => 'required|in:aktif,nonaktif',

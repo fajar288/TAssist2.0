@@ -15,7 +15,11 @@ use App\Http\Controllers\Web\Admin\AnalyticsController as AdminAnalyticsWebContr
 use App\Http\Controllers\Web\Admin\RiskConfigController as AdminRiskConfigWebController;
 use App\Http\Controllers\Web\Admin\BasisPengetahuanWebController;
 use App\Http\Controllers\Web\Admin\ChatbotAnalyticsWebController;
+use App\Http\Controllers\Web\Admin\NotificationController as AdminNotificationWebController;
+use App\Http\Controllers\Web\Admin\PeriodeLiburController as AdminPeriodeLiburWebController;
+use App\Http\Controllers\Web\Admin\ProfileController as AdminProfileWebController;
 use App\Http\Controllers\Web\Admin\RekomendasiConfigController as AdminRekomendasiConfigWebController;
+use App\Http\Controllers\Web\Admin\SearchController as AdminSearchWebController;
 
 // Dosen Controllers
 use App\Http\Controllers\Web\Dosen\AuthController as DosenAuthController;
@@ -46,17 +50,25 @@ Route::prefix('admin')->name('admin.')->group(function () {
         // Dashboard
         Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
 
-        // Manage Profile
-        Route::get('/manage-profile', function () {
-            return view('admin.manage-profile.index');
-        })->name('manage-profile.index');
+        // Global Search (T-97)
+        Route::get('/search', [AdminSearchWebController::class, 'index'])->name('search');
+
+        // Notifications (T-97)
+        Route::prefix('notifications')->name('notifications.')->group(function () {
+            Route::post('/read-all', [AdminNotificationWebController::class, 'markAllAsRead'])->name('read-all');
+            Route::post('/clear-all', [AdminNotificationWebController::class, 'clearAll'])->name('clear-all');
+            Route::post('/{id}/read', [AdminNotificationWebController::class, 'markAsRead'])->name('read');
+            Route::delete('/{id}', [AdminNotificationWebController::class, 'dismiss'])->name('dismiss');
+        });
+
+        // Manage Profile (T-97)
+        Route::get('/manage-profile', [AdminProfileWebController::class, 'index'])->name('manage-profile.index');
+        Route::put('/manage-profile', [AdminProfileWebController::class, 'update'])->name('manage-profile.update');
 
         // Manajemen Mahasiswa
         Route::prefix('mahasiswa')->name('mahasiswa.')->group(function () {
             Route::get('/',            [MahasiswaController::class, 'index'])->name('index');
-            Route::get('/create',      [MahasiswaController::class, 'create'])->name('create');
             Route::post('/',           [MahasiswaController::class, 'store'])->name('store');
-            Route::get('/{id}/edit',   [MahasiswaController::class, 'edit'])->name('edit');
             Route::put('/{id}',        [MahasiswaController::class, 'update'])->name('update');
             Route::delete('/{id}',     [MahasiswaController::class, 'destroy'])->name('destroy');
         });
@@ -64,9 +76,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         // Manajemen Dosen
         Route::prefix('dosen')->name('dosen.')->group(function () {
             Route::get('/',              [DosenController::class, 'index'])->name('index');
-            Route::get('/create',        [DosenController::class, 'create'])->name('create');
             Route::post('/',             [DosenController::class, 'store'])->name('store');
-            Route::get('/{id}/edit',     [DosenController::class, 'edit'])->name('edit');
             Route::put('/{id}',          [DosenController::class, 'update'])->name('update');
             Route::delete('/{id}',       [DosenController::class, 'destroy'])->name('destroy');
             Route::put('/{id}/kuota',    [DosenController::class, 'updateKuota'])->name('kuota');
@@ -109,7 +119,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         });
 
         // Basis Pengetahuan TA (T-29)
-        Route::resource('basis-pengetahuan', BasisPengetahuanWebController::class);
+        Route::resource('basis-pengetahuan', BasisPengetahuanWebController::class)->except(['show']);
 
         // Analitik Chatbot (T-36)
         Route::get('/chatbot-analytics', [ChatbotAnalyticsWebController::class, 'index'])->name('chatbot-analytics.index');
@@ -118,6 +128,14 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::prefix('rekomendasi')->name('rekomendasi.')->group(function () {
             Route::get('/konfigurasi', [AdminRekomendasiConfigWebController::class, 'index'])->name('index');
             Route::put('/konfigurasi', [AdminRekomendasiConfigWebController::class, 'update'])->name('update');
+        });
+
+        // Periode Libur Akademik (T-101, C2)
+        Route::prefix('periode-libur')->name('periode-libur.')->group(function () {
+            Route::get('/',        [AdminPeriodeLiburWebController::class, 'index'])->name('index');
+            Route::post('/',       [AdminPeriodeLiburWebController::class, 'store'])->name('store');
+            Route::put('/{id}',    [AdminPeriodeLiburWebController::class, 'update'])->name('update');
+            Route::delete('/{id}', [AdminPeriodeLiburWebController::class, 'destroy'])->name('destroy');
         });
     });
 });
