@@ -16,10 +16,10 @@
 
     {{-- Weight Configuration Form (T-47) --}}
     <div class="rounded-2xl p-6 border theme-card" x-data="{
-        alpha: {{ old('bobot_kemiripan', $config->bobot_kemiripan) }},
-        beta: {{ old('bobot_kuota', $config->bobot_kuota) }},
-        gamma: {{ old('bobot_beban', $config->bobot_beban) }},
-        threshold: {{ old('ambang_skor_rendah', $config->ambang_skor_rendah) }},
+        alpha: @json((float) old('bobot_kemiripan', $config->bobot_kemiripan)),
+        beta: @json((float) old('bobot_kuota', $config->bobot_kuota)),
+        gamma: @json((float) old('bobot_beban', $config->bobot_beban)),
+        threshold: @json((float) old('ambang_skor_rendah', $config->ambang_skor_rendah)),
         get total() { return (parseFloat(this.alpha || 0) + parseFloat(this.beta || 0) + parseFloat(this.gamma || 0)).toFixed(2); },
         resetDefaults() {
             this.alpha = 0.60;

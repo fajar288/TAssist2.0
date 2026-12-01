@@ -37,26 +37,9 @@ class BasisPengetahuanWebController extends Controller
 
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'kategori' => ['required', 'string', 'max:50'],
-            'judul' => ['required', 'string', 'max:255'],
-            'konten' => ['required', 'string'],
-            'tags' => ['nullable', 'string'],
-            'is_active' => ['nullable', 'boolean'],
-        ]);
+        $validated = $this->validateEntry($request);
 
-        $tagsArray = [];
-        if (!empty($validated['tags'])) {
-            $tagsArray = array_map('trim', explode(',', $validated['tags']));
-        }
-
-        BasisPengetahuanTA::create([
-            'kategori' => $validated['kategori'],
-            'judul' => $validated['judul'],
-            'konten' => $validated['konten'],
-            'tags' => $tagsArray,
-            'is_active' => $request->has('is_active'),
-        ]);
+        BasisPengetahuanTA::create($this->buildPayload($validated, $request));
 
         return redirect()->route('admin.basis-pengetahuan.index')->with('success', 'Entri basis pengetahuan berhasil ditambahkan.');
     }
@@ -70,29 +53,49 @@ class BasisPengetahuanWebController extends Controller
     public function update(Request $request, int $id)
     {
         $item = BasisPengetahuanTA::findOrFail($id);
+        $validated = $this->validateEntry($request);
 
-        $validated = $request->validate([
-            'kategori' => ['required', 'string', 'max:50'],
-            'judul' => ['required', 'string', 'max:255'],
-            'konten' => ['required', 'string'],
-            'tags' => ['nullable', 'string'],
-            'is_active' => ['nullable', 'boolean'],
-        ]);
-
-        $tagsArray = [];
-        if (!empty($validated['tags'])) {
-            $tagsArray = array_map('trim', explode(',', $validated['tags']));
-        }
-
-        $item->update([
-            'kategori' => $validated['kategori'],
-            'judul' => $validated['judul'],
-            'konten' => $validated['konten'],
-            'tags' => $tagsArray,
-            'is_active' => $request->has('is_active'),
-        ]);
+        $item->update($this->buildPayload($validated, $request));
 
         return redirect()->route('admin.basis-pengetahuan.index')->with('success', 'Entri basis pengetahuan berhasil diperbarui.');
+    }
+
+    /**
+     * Validate knowledge base entry input.
+     *
+     * @return array<string, mixed>
+     */
+    private function validateEntry(Request $request): array
+    {
+        return $request->validate([
+            'kategori'  => ['required', 'string', 'max:50'],
+            'judul'     => ['required', 'string', 'max:255'],
+            'konten'    => ['required', 'string'],
+            'tags'      => ['nullable', 'string'],
+            'is_active' => ['nullable', 'boolean'],
+        ]);
+    }
+
+    /**
+     * Normalize knowledge base attributes including comma-separated tags and active flag.
+     *
+     * @param array<string, mixed> $validated
+     * @return array<string, mixed>
+     */
+    private function buildPayload(array $validated, Request $request): array
+    {
+        $tagsArray = array_values(array_filter(
+            array_map('trim', explode(',', $validated['tags'] ?? '')),
+            fn (string $tag) => $tag !== ''
+        ));
+
+        return [
+            'kategori'  => $validated['kategori'],
+            'judul'     => $validated['judul'],
+            'konten'    => $validated['konten'],
+            'tags'      => $tagsArray,
+            'is_active' => $request->boolean('is_active'),
+        ];
     }
 
     public function destroy(int $id)

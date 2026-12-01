@@ -34,7 +34,11 @@ class RiskConfigController extends Controller
             'is_active'    => 'nullable|boolean',
         ]);
 
-        $validated['is_active'] = $request->has('is_active') ? (bool) $request->input('is_active') : false;
+        $validated['ambang_batas'] = RisikoKonfigurasi::validateAndNormalizeThresholds(
+            $signal->nama_sinyal,
+            $validated['ambang_batas']
+        );
+        $validated['is_active'] = $request->boolean('is_active');
 
         $signal->update($validated);
 

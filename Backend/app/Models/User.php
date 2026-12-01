@@ -94,4 +94,16 @@ class User extends Authenticatable
     {
         return $this->role === 'admin';
     }
+
+    /**
+     * Revoke all Sanctum API tokens and deactivate registered FCM device tokens.
+     */
+    public function revokeAllTokensAndDevices(): void
+    {
+        $this->tokens()->delete();
+
+        DeviceToken::where('user_id', $this->user_id)
+            ->where('is_active', true)
+            ->update(['is_active' => false]);
+    }
 }

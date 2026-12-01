@@ -53,32 +53,31 @@ class MahasiswaController extends Controller
             'judul_ta' => 'nullable|string|max:500',
         ]);
 
-        DB::beginTransaction();
         try {
-            $user = User::create([
-                'nama'          => $request->nama,
-                'email'         => $request->email,
-                'password_hash' => Hash::make($request->password),
-                'role'          => 'mahasiswa',
-                'status_akun'   => 'aktif',
-            ]);
+            DB::transaction(function () use ($request) {
+                $user = User::create([
+                    'nama'          => $request->nama,
+                    'email'         => $request->email,
+                    'password_hash' => Hash::make($request->password),
+                    'role'          => 'mahasiswa',
+                    'status_akun'   => 'aktif',
+                ]);
 
-            Mahasiswa::create([
-                'user_id'  => $user->user_id,
-                'nim'      => $request->nim,
-                'prodi'    => $request->prodi,
-                'angkatan' => $request->angkatan,
-                'topik_ta' => $request->topik_ta,
-                'judul_ta' => $request->judul_ta,
-            ]);
+                Mahasiswa::create([
+                    'user_id'  => $user->user_id,
+                    'nim'      => $request->nim,
+                    'prodi'    => $request->prodi,
+                    'angkatan' => $request->angkatan,
+                    'topik_ta' => $request->topik_ta,
+                    'judul_ta' => $request->judul_ta,
+                ]);
+            });
 
-            DB::commit();
             return redirect()->route('admin.mahasiswa.index')
                 ->with('success', 'Mahasiswa berhasil ditambahkan.');
-
-        } catch (\Exception $e) {
-            DB::rollBack();
-            return back()->with('error', 'Gagal menambahkan mahasiswa: '.$e->getMessage())
+        } catch (\Throwable $e) {
+            report($e);
+            return back()->with('error', 'Gagal menambahkan mahasiswa. Silakan coba lagi.')
                 ->withInput();
         }
     }
@@ -94,61 +93,69 @@ class MahasiswaController extends Controller
         $mahasiswa = Mahasiswa::with('user')->findOrFail($id);
 
         $request->validate([
-            'nama'     => 'required|string|max:255',
-            'email'    => ['required','email', Rule::unique('users','email')->ignore($mahasiswa->user_id, 'user_id')],
-            'nim'      => ['required','string', Rule::unique('mahasiswa','nim')->ignore($id, 'mahasiswa_id')],
-            'prodi'    => 'required|string|max:255',
-            'angkatan' => 'required|integer|min:2000|max:'.date('Y'),
-            'topik_ta' => 'nullable|string|max:500',
-            'judul_ta' => 'nullable|string|max:500',
+            'nama'        => 'required|string|max:255',
+            'email'       => ['required','email', Rule::unique('users','email')->ignore($mahasiswa->user_id, 'user_id')],
+            'nim'         => ['required','string', Rule::unique('mahasiswa','nim')->ignore($id, 'mahasiswa_id')],
+            'prodi'       => 'required|string|max:255',
+            'angkatan'    => 'required|integer|min:2000|max:'.date('Y'),
+            'topik_ta'    => 'nullable|string|max:500',
+            'judul_ta'    => 'nullable|string|max:500',
             'status_akun' => 'required|in:aktif,nonaktif',
         ]);
 
-        DB::beginTransaction();
         try {
-            $mahasiswa->user->update([
-                'nama'        => $request->nama,
-                'email'       => $request->email,
-                'status_akun' => $request->status_akun,
-            ]);
+            DB::transaction(function () use ($request, $id) {
+                $lockedMahasiswa = Mahasiswa::with('user')
+                    ->where('mahasiswa_id', $id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
 
-            $mahasiswa->update([
-                'nim'      => $request->nim,
-                'prodi'    => $request->prodi,
-                'angkatan' => $request->angkatan,
-                'topik_ta' => $request->topik_ta,
-                'judul_ta' => $request->judul_ta,
-            ]);
+                $lockedMahasiswa->user->update([
+                    'nama'        => $request->nama,
+                    'email'       => $request->email,
+                    'status_akun' => $request->status_akun,
+                ]);
 
-            DB::commit();
+                if ($request->status_akun === 'nonaktif') {
+                    $lockedMahasiswa->user->revokeAllTokensAndDevices();
+                }
+
+                $lockedMahasiswa->update([
+                    'nim'      => $request->nim,
+                    'prodi'    => $request->prodi,
+                    'angkatan' => $request->angkatan,
+                    'topik_ta' => $request->topik_ta,
+                    'judul_ta' => $request->judul_ta,
+                ]);
+            });
+
             return redirect()->route('admin.mahasiswa.index')
                 ->with('success', 'Data mahasiswa berhasil diperbarui.');
-
-        } catch (\Exception $e) {
-            DB::rollBack();
-            return back()->with('error', 'Gagal memperbarui data: '.$e->getMessage())
+        } catch (\Throwable $e) {
+            report($e);
+            return back()->with('error', 'Gagal memperbarui data mahasiswa. Silakan coba lagi.')
                 ->withInput();
         }
     }
 
     public function destroy(int $id)
     {
-        $mahasiswa = Mahasiswa::with('user')->findOrFail($id);
-
-        if ($mahasiswa->bimbinganAktif()->exists()) {
-            return back()->with('error', 'Tidak dapat menghapus mahasiswa yang memiliki bimbingan aktif.');
-        }
-
-        DB::beginTransaction();
         try {
-            $mahasiswa->user->delete();
-            DB::commit();
+            $result = Mahasiswa::destroyLocked($id);
+
+            if ($result['status'] === 404) {
+                abort(404);
+            }
+
+            if (isset($result['error'])) {
+                return back()->with('error', $result['error']);
+            }
+
             return redirect()->route('admin.mahasiswa.index')
                 ->with('success', 'Mahasiswa berhasil dihapus.');
-
-        } catch (\Exception $e) {
-            DB::rollBack();
-            return back()->with('error', 'Gagal menghapus: '.$e->getMessage());
+        } catch (\Throwable $e) {
+            report($e);
+            return back()->with('error', 'Gagal menghapus mahasiswa. Silakan coba lagi.');
         }
     }
 }

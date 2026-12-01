@@ -5,6 +5,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 class Mahasiswa extends Model
 {
@@ -55,5 +56,43 @@ class Mahasiswa extends Model
     {
         return $this->hasOne(PermohonanBimbingan::class, 'mahasiswa_id', 'mahasiswa_id')
                     ->where('status', 'menunggu');
+    }
+
+    /**
+     * Atomically delete a student account while holding a row lock if no active supervision exists.
+     *
+     * @return array{status: int, error?: string, nama?: string}
+     */
+    public static function destroyLocked(int $mahasiswaId): array
+    {
+        return DB::transaction(function () use ($mahasiswaId) {
+            $mahasiswa = self::with('user')
+                ->where('mahasiswa_id', $mahasiswaId)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$mahasiswa) {
+                return [
+                    'status' => 404,
+                    'error'  => 'Data mahasiswa tidak ditemukan.',
+                ];
+            }
+
+            if ($mahasiswa->bimbinganAktif()->exists()) {
+                return [
+                    'status' => 422,
+                    'error'  => 'Tidak dapat menghapus mahasiswa yang memiliki bimbingan aktif.',
+                ];
+            }
+
+            $nama = $mahasiswa->user->nama;
+            $mahasiswa->user->revokeAllTokensAndDevices();
+            $mahasiswa->user->delete();
+
+            return [
+                'status' => 200,
+                'nama'   => $nama,
+            ];
+        });
     }
 }
