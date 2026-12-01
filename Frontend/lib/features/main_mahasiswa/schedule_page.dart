@@ -1,12 +1,14 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import 'package:tassist/core/offline_fetch.dart';
 import 'package:tassist/features/main_mahasiswa/data/mahasiswa_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_empty_state_widget.dart';
 import '../../widgets/app_error_widget.dart';
 import '../../widgets/app_skeleton_loader.dart';
 import '../../widgets/app_snackbars.dart';
+import '../../widgets/offline_banner.dart';
 
 class SchedulePage extends StatefulWidget {
   const SchedulePage({super.key});
@@ -30,6 +32,8 @@ class _SchedulePageState extends State<SchedulePage> {
 
   bool _isLoading = true;
   bool _isSubmitting = false;
+  bool _isOfflineMode = false;
+  DateTime? _cachedAt;
   String? _errorMessage;
 
   Map<String, dynamic>? _activeBimbingan;
@@ -80,18 +84,23 @@ class _SchedulePageState extends State<SchedulePage> {
     });
 
     try {
-      final activeBimbingan = await _mahasiswaService.getActiveBimbingan();
-      final schedules = await _mahasiswaService.getJadwal(perPage: 30);
+      final activeBimbinganResult =
+          await _mahasiswaService.getActiveBimbinganWithCache();
+      final schedulesResult =
+          await _mahasiswaService.getJadwalWithCache(perPage: 30);
 
       List<Map<String, dynamic>> weeklyAvail = [];
       List<Map<String, dynamic>> exceptionAvail = [];
-      final dosenRaw = activeBimbingan?['dosen'];
+      CachedResult<Map<String, dynamic>>? availResult;
+      final dosenRaw = activeBimbinganResult.data?['dosen'];
       final dosenId = dosenRaw is Map
           ? int.tryParse(dosenRaw['dosen_id']?.toString() ?? '')
           : null;
       if (dosenId != null) {
         try {
-          final avail = await _mahasiswaService.getDosenKetersediaan(dosenId);
+          availResult =
+              await _mahasiswaService.getDosenKetersediaanWithCache(dosenId);
+          final avail = availResult.data;
           final rawW = avail['mingguan'];
           final rawK = avail['khusus'];
           if (rawW is List) {
@@ -105,13 +114,24 @@ class _SchedulePageState extends State<SchedulePage> {
         }
       }
 
+      final isOffline = activeBimbinganResult.isFromCache ||
+          schedulesResult.isFromCache ||
+          (availResult?.isFromCache ?? false);
+      final syncAt = latestCachedAt([
+        if (activeBimbinganResult.isFromCache) activeBimbinganResult.cachedAt,
+        if (schedulesResult.isFromCache) schedulesResult.cachedAt,
+        if (availResult?.isFromCache == true) availResult?.cachedAt,
+      ]);
+
       if (!mounted) return;
 
       setState(() {
-        _activeBimbingan = activeBimbingan;
-        _scheduleList = schedules;
+        _activeBimbingan = activeBimbinganResult.data;
+        _scheduleList = schedulesResult.data;
         _weeklyAvailability = weeklyAvail;
         _exceptionAvailability = exceptionAvail;
+        _isOfflineMode = isOffline;
+        _cachedAt = syncAt;
         _isLoading = false;
       });
     } catch (e) {
@@ -203,6 +223,14 @@ class _SchedulePageState extends State<SchedulePage> {
   }
 
   Future<void> _submitSchedule() async {
+    if (_isOfflineMode) {
+      AppSnackBars.info(
+        context,
+        'Mode offline: pengajuan jadwal membutuhkan koneksi internet.',
+      );
+      return;
+    }
+
     final bimbinganId = _activeBimbinganId;
 
     if (bimbinganId == null) {
@@ -388,6 +416,13 @@ class _SchedulePageState extends State<SchedulePage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _buildHeader(),
+                  if (_isOfflineMode)
+                    OfflineBanner(
+                      cachedAt: _cachedAt,
+                      readOnlyHint: 'Pengajuan jadwal membutuhkan koneksi internet.',
+                      onRetry: _loadScheduleData,
+                      margin: const EdgeInsets.only(top: 16),
+                    ),
                   const SizedBox(height: 30),
                   AnimatedSize(
                     duration: const Duration(milliseconds: 300),
@@ -524,8 +559,9 @@ class _SchedulePageState extends State<SchedulePage> {
             width: double.infinity,
             height: 48,
             child: ElevatedButton.icon(
-              onPressed: () =>
-                  setState(() => _currentState = ScheduleState.expanded),
+              onPressed: _isOfflineMode
+                  ? null
+                  : () => setState(() => _currentState = ScheduleState.expanded),
               icon: const Icon(Icons.event_available_outlined, size: 20),
               label: const Text(
                 'Ajukan Jadwal Bimbingan',
@@ -544,8 +580,9 @@ class _SchedulePageState extends State<SchedulePage> {
           SizedBox(
             height: 48,
             child: TextButton.icon(
-              onPressed: () =>
-                  setState(() => _currentState = ScheduleState.expanded),
+              onPressed: _isOfflineMode
+                  ? null
+                  : () => setState(() => _currentState = ScheduleState.expanded),
               icon: const Icon(Icons.keyboard_arrow_down_outlined, size: 20),
               label: const Text('Buka formulir pengajuan'),
               style: TextButton.styleFrom(
@@ -659,7 +696,7 @@ class _SchedulePageState extends State<SchedulePage> {
             _buildDescriptionField(),
             const SizedBox(height: 30),
             ElevatedButton(
-              onPressed: _isSubmitting ? null : _submitSchedule,
+              onPressed: (_isSubmitting || _isOfflineMode) ? null : _submitSchedule,
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppTheme.primary,
                 minimumSize: const Size(double.infinity, 55),

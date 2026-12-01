@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/app.dart';
 import '../../core/export_helper.dart';
+import '../../core/offline_fetch.dart';
 import '../auth/data/auth_service.dart';
 import '../notifikasi/widgets/notifikasi_bell_button.dart';
 import 'package:tassist/features/main_mahasiswa/data/mahasiswa_service.dart';
@@ -13,6 +14,7 @@ import '../../theme/app_theme.dart';
 import '../../theme/theme_controller.dart';
 import '../../widgets/app_error_widget.dart';
 import '../../widgets/app_skeleton_loader.dart';
+import '../../widgets/offline_banner.dart';
 import '../../widgets/user_avatar_circle.dart';
 
 class DashboardMainMahasiswaPage extends StatefulWidget {
@@ -34,6 +36,8 @@ class _DashboardMainMahasiswaPageState
   final MahasiswaService _mahasiswaService = MahasiswaService();
 
   bool _isLoading = true;
+  bool _isOfflineMode = false;
+  DateTime? _cachedAt;
   String? _errorMessage;
 
   String _studentName = 'Mahasiswa';
@@ -56,23 +60,29 @@ class _DashboardMainMahasiswaPageState
     });
 
     try {
-      final profileResponse = await _authService.getProfile();
-      final activeBimbingan = await _mahasiswaService.getActiveBimbingan();
-      final jadwal = await _mahasiswaService.getJadwal(perPage: 30);
-
-      Map<String, dynamic> progresPackage = {
-        'progres': <Map<String, dynamic>>[],
-      };
-
+      CachedResult<Map<String, dynamic>?>? profileResult;
       try {
-        progresPackage = await _mahasiswaService.getProgres(perPage: 5);
+        profileResult = await _authService.getProfileWithCache();
       } catch (e) {
-        debugPrint('DashboardMainMahasiswaPage: getProgres failed: $e');
-        progresPackage = {
-          'progres': <Map<String, dynamic>>[],
-        };
+        debugPrint('DashboardMainMahasiswaPage: getProfileWithCache failed: $e');
       }
 
+      final activeBimbinganResult =
+          await _mahasiswaService.getActiveBimbinganWithCache();
+      final jadwalResult = await _mahasiswaService.getJadwalWithCache(perPage: 30);
+
+      CachedResult<Map<String, dynamic>> progresResult;
+      try {
+        progresResult = await _mahasiswaService.getProgresWithCache(perPage: 5);
+      } catch (e) {
+        debugPrint('DashboardMainMahasiswaPage: getProgres failed: $e');
+        progresResult = const CachedResult<Map<String, dynamic>>(
+          data: {'progres': <Map<String, dynamic>>[]},
+          isFromCache: false,
+        );
+      }
+
+      final profileResponse = profileResult?.data;
       final profileData = profileResponse?['data'];
       if (profileData is Map<String, dynamic>) {
         final user = profileData['user'];
@@ -83,7 +93,7 @@ class _DashboardMainMahasiswaPageState
         _profileData = profileData['profile'];
       }
 
-      final progresRaw = progresPackage['progres'];
+      final progresRaw = progresResult.data['progres'];
       final progresList = progresRaw is List
           ? progresRaw
               .whereType<Map>()
@@ -91,12 +101,26 @@ class _DashboardMainMahasiswaPageState
               .toList()
           : <Map<String, dynamic>>[];
 
+      final isOffline = (profileResult?.isFromCache ?? false) ||
+          activeBimbinganResult.isFromCache ||
+          jadwalResult.isFromCache ||
+          progresResult.isFromCache;
+
+      final syncAt = latestCachedAt([
+        if (profileResult?.isFromCache == true) profileResult?.cachedAt,
+        if (activeBimbinganResult.isFromCache) activeBimbinganResult.cachedAt,
+        if (jadwalResult.isFromCache) jadwalResult.cachedAt,
+        if (progresResult.isFromCache) progresResult.cachedAt,
+      ]);
+
       if (!mounted) return;
 
       setState(() {
-        _activeBimbingan = activeBimbingan;
-        _jadwalList = jadwal;
+        _activeBimbingan = activeBimbinganResult.data;
+        _jadwalList = jadwalResult.data;
         _progresList = progresList;
+        _isOfflineMode = isOffline;
+        _cachedAt = syncAt;
         _isLoading = false;
       });
     } catch (e) {
@@ -343,6 +367,12 @@ class _DashboardMainMahasiswaPageState
                 children: [
                   _buildHeader(),
                   const SizedBox(height: 16),
+                  if (_isOfflineMode)
+                    OfflineBanner(
+                      cachedAt: _cachedAt,
+                      onRetry: _loadDashboardData,
+                      margin: const EdgeInsets.only(bottom: 16),
+                    ),
                   _buildAdvisorCard(),
                   const SizedBox(height: 16),
                   _buildMeetingSchedule(),

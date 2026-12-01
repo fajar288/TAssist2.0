@@ -10,6 +10,7 @@ import 'package:tassist/widgets/app_error_widget.dart';
 import 'package:tassist/widgets/app_loading_widget.dart';
 import 'package:tassist/widgets/custom_bottom_nav.dart';
 import 'package:tassist/widgets/custom_meeting_card.dart';
+import 'package:tassist/widgets/offline_banner.dart';
 import 'availability_management_page.dart';
 import 'meeting_detail_screen.dart';
 
@@ -24,6 +25,8 @@ class _ScheduleListScreenState extends State<ScheduleListScreen> {
   final DosenService _dosenService = DosenService();
 
   bool _isLoading = true;
+  bool _isOfflineMode = false;
+  DateTime? _cachedAt;
   String? _errorMessage;
   List<MeetingRequest> _meetings = [];
 
@@ -43,13 +46,15 @@ class _ScheduleListScreenState extends State<ScheduleListScreen> {
     });
 
     try {
-      final rows = await _dosenService.getJadwalList(perPage: 50);
-      final meetings = rows.map(MeetingRequest.fromJadwalJson).toList();
+      final result = await _dosenService.getJadwalListWithCache(perPage: 50);
+      final meetings = result.data.map(MeetingRequest.fromJadwalJson).toList();
 
       if (!mounted) return;
 
       setState(() {
         _meetings = meetings;
+        _isOfflineMode = result.isFromCache;
+        _cachedAt = result.cachedAt;
         _isLoading = false;
       });
     } catch (e) {
@@ -114,6 +119,15 @@ class _ScheduleListScreenState extends State<ScheduleListScreen> {
             if (!_isLoading && _errorMessage == null)
               SliverToBoxAdapter(child: _buildUpcomingBanner(context)),
             SliverToBoxAdapter(child: _buildFilterRow()),
+            if (_isOfflineMode && !_isLoading && _errorMessage == null)
+              SliverToBoxAdapter(
+                child: OfflineBanner(
+                  cachedAt: _cachedAt,
+                  readOnlyHint: 'Konfirmasi jadwal membutuhkan koneksi internet.',
+                  onRetry: _loadJadwal,
+                  margin: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+                ),
+              ),
             if (_isLoading)
               const SliverToBoxAdapter(
                 child: Padding(
