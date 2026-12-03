@@ -2,99 +2,98 @@
 
 @section('title', 'Mahasiswa - TAssist Admin')
 @section('page-title', 'Manajemen Mahasiswa')
-@section('page-subtitle', 'Kelola data mahasiswa')
+@section('page-subtitle', 'Kelola data mahasiswa bimbingan tugas akhir')
 
 @section('content')
 @php
-    $inputClass = 'w-full px-4 py-3 rounded-2xl border theme-input outline-none transition-all duration-200';
-    $selectClass = 'px-4 py-3 rounded-2xl border theme-input outline-none transition-all duration-200';
-    $labelClass = 'block theme-text-muted text-sm font-medium mb-2';
-    $disabledInputClass = 'w-full px-4 py-3 rounded-2xl border theme-input theme-text-muted outline-none opacity-90 cursor-not-allowed';
-    $secondaryButtonClass = 'flex-1 py-3 rounded-2xl border theme-border theme-text-muted text-base hover:bg-[var(--color-hover)] transition';
-    $modalOverlayClass = 'hidden fixed inset-0 z-50 bg-[rgba(0,0,0,0.72)] flex items-center justify-center p-4';
-    $modalPanelClass = 'w-full rounded-[28px] p-8 border theme-card';
+    $inputClass = 'w-full px-4 py-2.5 min-h-[44px] rounded-xl border theme-input text-sm';
+    $labelClass = 'block theme-text-main text-sm font-medium mb-1.5';
+    $disabledInputClass = 'w-full px-4 py-2.5 min-h-[44px] rounded-xl border theme-border theme-bg-variant theme-text-secondary text-sm cursor-not-allowed';
 @endphp
 
 <div class="space-y-5">
 
-    {{-- Top Filter --}}
-    <form method="GET" action="{{ route('admin.mahasiswa.index') }}" id="filterForm">
-        <div class="flex flex-wrap items-center gap-3">
+    {{-- Filter & Action --}}
+    <x-admin.filter-bar :action="route('admin.mahasiswa.index')" id="filterForm">
+        <div class="relative flex-1 min-w-[220px]">
+            <label for="searchMahasiswa" class="sr-only">Cari mahasiswa</label>
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 theme-text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z"/>
+            </svg>
 
-            {{-- Search --}}
-            <div class="relative flex-1 min-w-[280px]">
-                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 theme-text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z"/>
-                </svg>
+            <input
+                id="searchMahasiswa"
+                type="search"
+                name="search"
+                value="{{ request('search') }}"
+                placeholder="Cari nama, NIM, atau email..."
+                onchange="this.form.submit()"
+                class="w-full pl-10 pr-4 py-2.5 min-h-[44px] rounded-xl border theme-input text-sm"
+            >
+        </div>
 
-                <input
-                    type="text"
-                    name="search"
-                    value="{{ request('search') }}"
-                    placeholder="Cari nama, NIM, atau email..."
-                    onchange="this.form.submit()"
-                    class="w-full pl-11 pr-4 py-3 rounded-2xl border theme-input text-sm outline-none transition-all duration-200"
-                >
-            </div>
-
-            {{-- Filter Prodi --}}
+        <div class="w-full sm:w-auto sm:min-w-[190px]">
+            <label for="filterProdi" class="sr-only">Filter Program Studi</label>
             <select
+                id="filterProdi"
                 name="prodi"
                 onchange="this.form.submit()"
-                class="min-w-[200px] {{ $selectClass }} text-sm"
+                class="w-full px-4 py-2.5 min-h-[44px] rounded-xl border theme-input text-sm"
             >
                 <option value="">Semua Prodi</option>
                 @foreach($prodiList as $prodiOpt)
                     <option value="{{ $prodiOpt }}" {{ request('prodi') === $prodiOpt ? 'selected' : '' }}>{{ $prodiOpt }}</option>
                 @endforeach
             </select>
+        </div>
 
-            {{-- Filter Angkatan --}}
+        <div class="w-full sm:w-auto sm:min-w-[160px]">
+            <label for="filterAngkatan" class="sr-only">Filter Angkatan</label>
             <select
+                id="filterAngkatan"
                 name="angkatan"
                 onchange="this.form.submit()"
-                class="min-w-[160px] {{ $selectClass }} text-sm"
+                class="w-full px-4 py-2.5 min-h-[44px] rounded-xl border theme-input text-sm"
             >
                 <option value="">Semua Angkatan</option>
                 @for($y = date('Y') + 1; $y >= 2018; $y--)
                     <option value="{{ $y }}" {{ request('angkatan') == $y ? 'selected' : '' }}>{{ $y }}</option>
                 @endfor
             </select>
-
-            {{-- Tombol Add --}}
-            <button
-                type="button"
-                onclick="document.getElementById('addStudentModal').classList.remove('hidden')"
-                class="inline-flex items-center gap-2 px-6 py-3 rounded-2xl theme-primary-btn font-semibold transition"
-            >
-                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
-                </svg>
-                Tambah Mahasiswa
-            </button>
         </div>
-    </form>
+
+        <button
+            type="button"
+            onclick="window.openAdminModal('addStudentModal', this)"
+            class="inline-flex items-center justify-center gap-2 px-5 py-2.5 min-h-[44px] rounded-xl theme-primary-btn text-sm font-semibold"
+        >
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+            </svg>
+            Tambah Mahasiswa
+        </button>
+    </x-admin.filter-bar>
 
     {{-- Table --}}
-    <div class="rounded-[24px] overflow-hidden border theme-border theme-card">
+    <x-admin.card padding="p-0" class="overflow-hidden">
         <div class="overflow-x-auto">
-            <table class="w-full border-collapse">
+            <table class="w-full border-collapse text-left">
                 <thead>
-                    <tr class="theme-bg-card">
-                        <th class="px-5 py-5 text-left text-xs font-semibold theme-text-muted border-b theme-border">No</th>
-                        <th class="px-5 py-5 text-left text-xs font-semibold theme-text-muted border-b theme-border">Nama</th>
-                        <th class="px-5 py-5 text-left text-xs font-semibold theme-text-muted border-b theme-border">NIM</th>
-                        <th class="px-5 py-5 text-left text-xs font-semibold theme-text-muted border-b theme-border">Prodi</th>
-                        <th class="px-5 py-5 text-left text-xs font-semibold theme-text-muted border-b theme-border">Angkatan</th>
-                        <th class="px-5 py-5 text-left text-xs font-semibold theme-text-muted border-b theme-border">Status Akun</th>
-                        <th class="px-5 py-5 text-left text-xs font-semibold theme-text-muted border-b theme-border">Aksi</th>
+                    <tr class="tassist-table-head text-xs font-semibold">
+                        <th class="px-5 py-4">No</th>
+                        <th class="px-5 py-4">Nama</th>
+                        <th class="px-5 py-4">NIM</th>
+                        <th class="px-5 py-4">Prodi</th>
+                        <th class="px-5 py-4">Angkatan</th>
+                        <th class="px-5 py-4">Status Akun</th>
+                        <th class="px-5 py-4 text-right">Aksi</th>
                     </tr>
                 </thead>
 
-                <tbody>
+                <tbody class="divide-y theme-border">
                     @forelse($mahasiswa as $index => $m)
                         <tr
-                            class="{{ $index % 2 === 0 ? 'theme-bg-main' : 'theme-bg-card' }} border-b theme-border"
+                            class="tassist-table-row"
                             data-id="{{ $m->mahasiswa_id }}"
                             data-nama="{{ $m->user->nama }}"
                             data-email="{{ $m->user->email }}"
@@ -105,81 +104,65 @@
                             data-judul="{{ $m->judul_ta ?? '' }}"
                             data-status="{{ $m->user->status_akun }}"
                         >
-                            {{-- No --}}
-                            <td class="px-5 py-5 text-sm theme-text-muted">
+                            <td class="px-5 py-4 text-sm theme-text-muted">
                                 {{ $mahasiswa->firstItem() + $index }}
                             </td>
 
-                            {{-- Nama + Email --}}
-                            <td class="px-5 py-5">
+                            <td class="px-5 py-4">
                                 <div class="flex items-center gap-3">
-                                    <div class="w-10 h-10 rounded-full theme-logo-bg text-white text-sm font-bold flex items-center justify-center flex-shrink-0">
+                                    <div class="w-9 h-9 rounded-xl bg-[#082E6B] border border-[#D4A64A] text-white text-xs font-bold flex items-center justify-center flex-shrink-0">
                                         {{ strtoupper(substr($m->user->nama, 0, 1)) }}
                                     </div>
-
-                                    <div>
+                                    <div class="min-w-0">
                                         <p class="theme-text-main text-sm font-medium">{{ $m->user->nama }}</p>
                                         <p class="text-xs theme-text-muted">{{ $m->user->email }}</p>
                                     </div>
                                 </div>
                             </td>
 
-                            {{-- NIM --}}
-                            <td class="px-5 py-5 text-sm theme-text-muted">{{ $m->nim }}</td>
+                            <td class="px-5 py-4 text-sm theme-text-secondary font-medium whitespace-nowrap">{{ $m->nim }}</td>
+                            <td class="px-5 py-4 text-sm theme-text-muted">{{ $m->prodi }}</td>
+                            <td class="px-5 py-4 text-sm theme-text-muted">{{ $m->angkatan }}</td>
 
-                            {{-- Prodi --}}
-                            <td class="px-5 py-5 text-sm theme-text-muted">{{ $m->prodi }}</td>
-
-                            {{-- Angkatan --}}
-                            <td class="px-5 py-5 text-sm theme-text-muted">{{ $m->angkatan }}</td>
-
-                            {{-- Status --}}
-                            <td class="px-5 py-5">
-                                <span class="px-3 py-1 rounded-full text-xs font-medium
-                                    {{ $m->user->status_akun === 'aktif'
-                                        ? 'bg-[var(--color-success-bg)] text-[var(--color-success-text)]'
-                                        : 'bg-[var(--color-error-bg)] text-[var(--color-error-text)]' }}">
-                                    {{ ucfirst($m->user->status_akun) }}
-                                </span>
+                            <td class="px-5 py-4">
+                                <x-admin.status-badge :status="$m->user->status_akun" />
                             </td>
 
-                            {{-- Aksi --}}
-                            <td class="px-5 py-5">
-                                <div class="flex items-center gap-3">
-
-                                    {{-- View --}}
+                            <td class="px-5 py-4">
+                                <div class="flex items-center justify-end gap-2">
                                     <button
                                         type="button"
-                                        onclick="openViewModal(this.closest('tr'))"
-                                        class="text-[var(--color-accent)] hover:opacity-80 transition"
-                                        title="Lihat Detail"
+                                        onclick="openViewModal(this.closest('tr'), this)"
+                                        class="w-11 h-11 rounded-xl theme-badge-info flex items-center justify-center hover:opacity-90 transition"
+                                        title="Lihat detail mahasiswa"
+                                        aria-label="Lihat detail {{ $m->user->nama }}"
                                     >
-                                        <svg xmlns="http://www.w3.org/2000/svg" class="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
                                         </svg>
                                     </button>
 
-                                    {{-- Edit --}}
                                     <button
                                         type="button"
-                                        onclick="openEditModal(this.closest('tr'), '{{ route('admin.mahasiswa.update', $m->mahasiswa_id) }}')"
-                                        class="text-[#FFB900] hover:opacity-80 transition"
-                                        title="Edit"
+                                        onclick="openEditModal(this.closest('tr'), '{{ route('admin.mahasiswa.update', $m->mahasiswa_id) }}', this)"
+                                        class="w-11 h-11 rounded-xl theme-badge-gold flex items-center justify-center hover:opacity-90 transition"
+                                        title="Ubah data mahasiswa"
+                                        aria-label="Ubah data {{ $m->user->nama }}"
                                     >
-                                        <svg xmlns="http://www.w3.org/2000/svg" class="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M11 4h4a2 2 0 012 2v4m-9.586 9.586L3 21l1.414-4.414L14 7l3 3-9.586 9.586z"/>
                                         </svg>
                                     </button>
 
-                                    {{-- Delete --}}
                                     <button
                                         type="button"
-                                        onclick="openDeleteModal(this.closest('tr'), '{{ route('admin.mahasiswa.destroy', $m->mahasiswa_id) }}')"
-                                        class="text-[var(--color-error-text)] hover:opacity-80 transition"
-                                        title="Hapus"
+                                        onclick="openDeleteModal(this.closest('tr'), '{{ route('admin.mahasiswa.destroy', $m->mahasiswa_id) }}', this)"
+                                        class="w-11 h-11 rounded-xl theme-badge-danger flex items-center justify-center hover:opacity-90 transition"
+                                        title="Hapus mahasiswa"
+                                        aria-label="Hapus {{ $m->user->nama }}"
                                     >
-                                        <svg xmlns="http://www.w3.org/2000/svg" class="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M6 7h12M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2m-7 0l1 12h6l1-12"/>
                                         </svg>
                                     </button>
@@ -188,8 +171,11 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="px-5 py-12 text-center theme-text-muted text-sm theme-bg-main">
-                                Tidak ada data mahasiswa ditemukan.
+                            <td colspan="7">
+                                <x-admin.empty-state
+                                    title="Tidak ada data mahasiswa ditemukan"
+                                    description="Ubah kata kunci pencarian, atur ulang filter prodi/angkatan, atau tambahkan mahasiswa baru."
+                                />
                             </td>
                         </tr>
                     @endforelse
@@ -197,344 +183,215 @@
             </table>
         </div>
 
-        {{-- Pagination --}}
-        <div class="flex items-center justify-between px-5 py-4 theme-bg-card border-t theme-border">
-            <p class="text-sm theme-text-muted">
-                Menampilkan {{ $mahasiswa->firstItem() ?? 0 }}–{{ $mahasiswa->lastItem() ?? 0 }}
-                dari {{ $mahasiswa->total() }} mahasiswa
-            </p>
-
-            <div class="flex items-center gap-2">
-                {{-- Prev --}}
-                @if($mahasiswa->onFirstPage())
-                    <span class="text-[var(--color-border)]">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
-                        </svg>
-                    </span>
-                @else
-                    <a href="{{ $mahasiswa->previousPageUrl() }}" class="theme-text-muted hover:text-[var(--color-text-main)] transition">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
-                        </svg>
-                    </a>
-                @endif
-
-                {{-- Page Numbers --}}
-                @foreach($mahasiswa->getUrlRange(1, $mahasiswa->lastPage()) as $page => $url)
-                    <a href="{{ $url }}"
-                       class="w-9 h-9 rounded-xl text-sm flex items-center justify-center transition
-                       {{ $page == $mahasiswa->currentPage()
-                           ? 'theme-primary-btn font-semibold'
-                           : 'theme-text-muted hover:bg-[var(--color-hover)] hover:text-[var(--color-text-main)]' }}">
-                        {{ $page }}
-                    </a>
-                @endforeach
-
-                {{-- Next --}}
-                @if($mahasiswa->hasMorePages())
-                    <a href="{{ $mahasiswa->nextPageUrl() }}" class="theme-text-muted hover:text-[var(--color-text-main)] transition">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
-                        </svg>
-                    </a>
-                @else
-                    <span class="text-[var(--color-border)]">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
-                        </svg>
-                    </span>
-                @endif
-            </div>
-        </div>
-    </div>
+        <x-admin.pagination :paginator="$mahasiswa" label="mahasiswa" />
+    </x-admin.card>
 </div>
 
-{{-- ============================================================ --}}
-{{-- MODAL: ADD STUDENT --}}
-{{-- ============================================================ --}}
-<div id="addStudentModal" class="{{ $modalOverlayClass }}">
-    <div class="max-w-3xl {{ $modalPanelClass }}">
-        <div class="flex items-center justify-between mb-8">
-            <h2 class="theme-text-main text-2xl font-bold">Tambah Mahasiswa</h2>
+<datalist id="prodiOptions">
+    @foreach($prodiList as $prodiOpt)
+        <option value="{{ $prodiOpt }}"></option>
+    @endforeach
+</datalist>
 
-            <button
-                type="button"
-                onclick="document.getElementById('addStudentModal').classList.add('hidden')"
-                class="theme-text-muted hover:text-[var(--color-text-main)] transition"
-            >
-                <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
-                </svg>
-            </button>
-        </div>
+{{-- MODAL: TAMBAH MAHASISWA --}}
+<x-admin.modal id="addStudentModal" title="Tambah Mahasiswa" max-width="max-w-3xl">
+    <form method="POST" action="{{ route('admin.mahasiswa.store') }}">
+        @csrf
 
-        <form method="POST" action="{{ route('admin.mahasiswa.store') }}">
-            @csrf
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-                <div class="md:col-span-2">
-                    <label class="{{ $labelClass }}">Nama Lengkap <span class="text-red-400">*</span></label>
-                    <input type="text" name="nama" value="{{ old('nama') }}" required class="{{ $inputClass }}">
-                </div>
-
-                <div>
-                    <label class="{{ $labelClass }}">NIM <span class="text-red-400">*</span></label>
-                    <input type="text" name="nim" value="{{ old('nim') }}" inputmode="numeric" pattern="[0-9]{5,20}" title="NIM harus berupa 5-20 digit angka" required class="{{ $inputClass }}">
-                </div>
-
-                <div>
-                    <label class="{{ $labelClass }}">Email <span class="text-red-400">*</span></label>
-                    <input type="email" name="email" value="{{ old('email') }}" required class="{{ $inputClass }}">
-                </div>
-
-                <div>
-                    <label class="{{ $labelClass }}">Password <span class="text-red-400">*</span></label>
-                    <input type="password" name="password" required minlength="8" class="{{ $inputClass }}">
-                </div>
-
-                <div>
-                    <label class="{{ $labelClass }}">Angkatan <span class="text-red-400">*</span></label>
-                    <input type="number" name="angkatan" value="{{ old('angkatan') }}" min="2000" max="{{ date('Y') + 1 }}" required class="{{ $inputClass }}">
-                </div>
-
-                <div>
-                    <label class="{{ $labelClass }}">Program Studi <span class="text-red-400">*</span></label>
-                    <input type="text" name="prodi" list="prodiOptions" value="{{ old('prodi') }}" placeholder="Pilih atau ketik Program Studi" required class="{{ $inputClass }}">
-                </div>
-
-                <div class="md:col-span-2">
-                    <label class="{{ $labelClass }}">Topik TA</label>
-                    <input type="text" name="topik_ta" value="{{ old('topik_ta') }}" class="{{ $inputClass }}">
-                </div>
-
-                <div class="md:col-span-2">
-                    <label class="{{ $labelClass }}">Judul TA</label>
-                    <input type="text" name="judul_ta" value="{{ old('judul_ta') }}" class="{{ $inputClass }}">
-                </div>
-            </div>
-
-            <div class="flex gap-4 mt-8">
-                <button
-                    type="button"
-                    onclick="document.getElementById('addStudentModal').classList.add('hidden')"
-                    class="{{ $secondaryButtonClass }}"
-                >
-                    Batal
-                </button>
-
-                <button
-                    type="submit"
-                    class="flex-1 py-3 rounded-2xl theme-primary-btn text-base font-semibold transition"
-                >
-                    Tambah Mahasiswa
-                </button>
-            </div>
-        </form>
-    </div>
-</div>
-
-{{-- ============================================================ --}}
-{{-- MODAL: VIEW STUDENT --}}
-{{-- ============================================================ --}}
-<div id="viewStudentModal" class="{{ $modalOverlayClass }}">
-    <div class="max-w-3xl {{ $modalPanelClass }}">
-        <div class="flex items-center justify-between mb-8">
-            <h2 class="theme-text-main text-2xl font-bold">Detail Mahasiswa</h2>
-
-            <button
-                type="button"
-                onclick="document.getElementById('viewStudentModal').classList.add('hidden')"
-                class="theme-text-muted hover:text-[var(--color-text-main)] transition"
-            >
-                <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
-                </svg>
-            </button>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div class="md:col-span-2">
-                <label class="{{ $labelClass }}">Nama Lengkap</label>
-                <input type="text" id="view_nama" disabled class="{{ $disabledInputClass }}">
+                <label for="add_nama" class="{{ $labelClass }}">Nama Lengkap <span class="text-[var(--color-error-text)]">*</span></label>
+                <input id="add_nama" type="text" name="nama" value="{{ old('nama') }}" required class="{{ $inputClass }}">
             </div>
 
             <div>
-                <label class="{{ $labelClass }}">NIM</label>
-                <input type="text" id="view_nim" disabled class="{{ $disabledInputClass }}">
+                <label for="add_nim" class="{{ $labelClass }}">NIM <span class="text-[var(--color-error-text)]">*</span></label>
+                <input id="add_nim" type="text" name="nim" value="{{ old('nim') }}" inputmode="numeric" pattern="[0-9]{5,20}" title="NIM harus berupa 5-20 digit angka" required class="{{ $inputClass }}">
             </div>
 
             <div>
-                <label class="{{ $labelClass }}">Email</label>
-                <input type="text" id="view_email" disabled class="{{ $disabledInputClass }}">
+                <label for="add_email" class="{{ $labelClass }}">Email <span class="text-[var(--color-error-text)]">*</span></label>
+                <input id="add_email" type="email" name="email" value="{{ old('email') }}" required class="{{ $inputClass }}">
             </div>
 
             <div>
-                <label class="{{ $labelClass }}">Angkatan</label>
-                <input type="text" id="view_angkatan" disabled class="{{ $disabledInputClass }}">
+                <label for="add_password" class="{{ $labelClass }}">Kata Sandi <span class="text-[var(--color-error-text)]">*</span></label>
+                <input id="add_password" type="password" name="password" required minlength="8" class="{{ $inputClass }}">
             </div>
 
             <div>
-                <label class="{{ $labelClass }}">Program Studi</label>
-                <input type="text" id="view_prodi" disabled class="{{ $disabledInputClass }}">
+                <label for="add_angkatan" class="{{ $labelClass }}">Angkatan <span class="text-[var(--color-error-text)]">*</span></label>
+                <input id="add_angkatan" type="number" name="angkatan" value="{{ old('angkatan') }}" min="2000" max="{{ date('Y') + 1 }}" required class="{{ $inputClass }}">
             </div>
 
             <div class="md:col-span-2">
-                <label class="{{ $labelClass }}">Topik TA</label>
-                <input type="text" id="view_topik" disabled class="{{ $disabledInputClass }}">
+                <label for="add_prodi" class="{{ $labelClass }}">Program Studi <span class="text-[var(--color-error-text)]">*</span></label>
+                <input id="add_prodi" type="text" name="prodi" list="prodiOptions" value="{{ old('prodi') }}" placeholder="Pilih atau ketik Program Studi" required class="{{ $inputClass }}">
             </div>
 
             <div class="md:col-span-2">
-                <label class="{{ $labelClass }}">Judul TA</label>
-                <input type="text" id="view_judul" disabled class="{{ $disabledInputClass }}">
+                <label for="add_topik_ta" class="{{ $labelClass }}">Topik TA</label>
+                <input id="add_topik_ta" type="text" name="topik_ta" value="{{ old('topik_ta') }}" class="{{ $inputClass }}">
+            </div>
+
+            <div class="md:col-span-2">
+                <label for="add_judul_ta" class="{{ $labelClass }}">Judul TA</label>
+                <input id="add_judul_ta" type="text" name="judul_ta" value="{{ old('judul_ta') }}" class="{{ $inputClass }}">
+            </div>
+        </div>
+
+        <div class="flex flex-col-reverse sm:flex-row gap-3 mt-6">
+            <button type="button" onclick="window.closeAdminModal('addStudentModal')" class="flex-1 py-2.5 px-4 theme-secondary-btn text-sm font-semibold">
+                Batal
+            </button>
+            <button type="submit" class="flex-1 py-2.5 px-4 theme-primary-btn text-sm font-semibold">
+                Simpan Mahasiswa
+            </button>
+        </div>
+    </form>
+</x-admin.modal>
+
+{{-- MODAL: DETAIL MAHASISWA --}}
+<x-admin.modal id="viewStudentModal" title="Detail Mahasiswa" max-width="max-w-3xl">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="md:col-span-2">
+            <label for="view_nama" class="{{ $labelClass }}">Nama Lengkap</label>
+            <input type="text" id="view_nama" disabled class="{{ $disabledInputClass }}">
+        </div>
+
+        <div>
+            <label for="view_nim" class="{{ $labelClass }}">NIM</label>
+            <input type="text" id="view_nim" disabled class="{{ $disabledInputClass }}">
+        </div>
+
+        <div>
+            <label for="view_email" class="{{ $labelClass }}">Email</label>
+            <input type="text" id="view_email" disabled class="{{ $disabledInputClass }}">
+        </div>
+
+        <div>
+            <label for="view_angkatan" class="{{ $labelClass }}">Angkatan</label>
+            <input type="text" id="view_angkatan" disabled class="{{ $disabledInputClass }}">
+        </div>
+
+        <div>
+            <label for="view_prodi" class="{{ $labelClass }}">Program Studi</label>
+            <input type="text" id="view_prodi" disabled class="{{ $disabledInputClass }}">
+        </div>
+
+        <div class="md:col-span-2">
+            <label for="view_topik" class="{{ $labelClass }}">Topik TA</label>
+            <input type="text" id="view_topik" disabled class="{{ $disabledInputClass }}">
+        </div>
+
+        <div class="md:col-span-2">
+            <label for="view_judul" class="{{ $labelClass }}">Judul TA</label>
+            <input type="text" id="view_judul" disabled class="{{ $disabledInputClass }}">
+        </div>
+
+        <div>
+            <label for="view_status" class="{{ $labelClass }}">Status Akun</label>
+            <input type="text" id="view_status" disabled class="{{ $disabledInputClass }}">
+        </div>
+    </div>
+
+    <div class="mt-6 flex justify-end">
+        <button type="button" onclick="window.closeAdminModal('viewStudentModal')" class="px-5 py-2.5 theme-secondary-btn text-sm font-semibold">
+            Tutup
+        </button>
+    </div>
+</x-admin.modal>
+
+{{-- MODAL: UBAH MAHASISWA --}}
+<x-admin.modal id="editStudentModal" title="Ubah Data Mahasiswa" max-width="max-w-3xl">
+    <form id="editForm" method="POST" action="">
+        @csrf
+        @method('PUT')
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="md:col-span-2">
+                <label for="edit_nama" class="{{ $labelClass }}">Nama Lengkap <span class="text-[var(--color-error-text)]">*</span></label>
+                <input type="text" name="nama" id="edit_nama" required class="{{ $inputClass }}">
             </div>
 
             <div>
-                <label class="{{ $labelClass }}">Status Akun</label>
-                <input type="text" id="view_status" disabled class="{{ $disabledInputClass }}">
+                <label for="edit_nim" class="{{ $labelClass }}">NIM <span class="text-[var(--color-error-text)]">*</span></label>
+                <input type="text" name="nim" id="edit_nim" inputmode="numeric" pattern="[0-9]{5,20}" title="NIM harus berupa 5-20 digit angka" required class="{{ $inputClass }}">
+            </div>
+
+            <div>
+                <label for="edit_email" class="{{ $labelClass }}">Email <span class="text-[var(--color-error-text)]">*</span></label>
+                <input type="email" name="email" id="edit_email" required class="{{ $inputClass }}">
+            </div>
+
+            <div>
+                <label for="edit_angkatan" class="{{ $labelClass }}">Angkatan <span class="text-[var(--color-error-text)]">*</span></label>
+                <input type="number" name="angkatan" id="edit_angkatan" min="2000" max="{{ date('Y') + 1 }}" required class="{{ $inputClass }}">
+            </div>
+
+            <div>
+                <label for="edit_prodi" class="{{ $labelClass }}">Program Studi <span class="text-[var(--color-error-text)]">*</span></label>
+                <input type="text" name="prodi" id="edit_prodi" list="prodiOptions" placeholder="Pilih atau ketik Program Studi" required class="{{ $inputClass }}">
+            </div>
+
+            <div>
+                <label for="edit_status_akun" class="{{ $labelClass }}">Status Akun <span class="text-[var(--color-error-text)]">*</span></label>
+                <select name="status_akun" id="edit_status_akun" required class="{{ $inputClass }}">
+                    <option value="aktif">Aktif</option>
+                    <option value="nonaktif">Nonaktif</option>
+                </select>
+            </div>
+
+            <div class="md:col-span-2">
+                <label for="edit_topik_ta" class="{{ $labelClass }}">Topik TA</label>
+                <input type="text" name="topik_ta" id="edit_topik_ta" class="{{ $inputClass }}">
+            </div>
+
+            <div class="md:col-span-2">
+                <label for="edit_judul_ta" class="{{ $labelClass }}">Judul TA</label>
+                <input type="text" name="judul_ta" id="edit_judul_ta" class="{{ $inputClass }}">
             </div>
         </div>
-    </div>
-</div>
 
-{{-- ============================================================ --}}
-{{-- MODAL: EDIT STUDENT --}}
-{{-- ============================================================ --}}
-<div id="editStudentModal" class="{{ $modalOverlayClass }}">
-    <div class="max-w-3xl {{ $modalPanelClass }}">
-        <div class="flex items-center justify-between mb-8">
-            <h2 class="theme-text-main text-2xl font-bold">Edit Mahasiswa</h2>
-
-            <button
-                type="button"
-                onclick="document.getElementById('editStudentModal').classList.add('hidden')"
-                class="theme-text-muted hover:text-[var(--color-text-main)] transition"
-            >
-                <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
-                </svg>
+        <div class="flex flex-col-reverse sm:flex-row gap-3 mt-6">
+            <button type="button" onclick="window.closeAdminModal('editStudentModal')" class="flex-1 py-2.5 px-4 theme-secondary-btn text-sm font-semibold">
+                Batal
+            </button>
+            <button type="submit" class="flex-1 py-2.5 px-4 theme-primary-btn text-sm font-semibold">
+                Simpan Perubahan
             </button>
         </div>
+    </form>
+</x-admin.modal>
 
-        <form id="editForm" method="POST" action="">
-            @csrf
-            @method('PUT')
+{{-- MODAL: HAPUS MAHASISWA --}}
+<x-admin.modal id="deleteStudentModal" title="Konfirmasi Hapus" max-width="max-w-lg">
+    <p class="theme-text-secondary text-sm leading-relaxed mb-2">
+        Apakah Anda yakin ingin menghapus data mahasiswa
+        <span id="delete_nama" class="theme-text-main font-semibold"></span>?
+    </p>
+    <p class="text-[var(--color-error-text)] text-xs font-medium mb-6">Tindakan ini tidak dapat dibatalkan.</p>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-                <div class="md:col-span-2">
-                    <label class="{{ $labelClass }}">Nama Lengkap <span class="text-red-400">*</span></label>
-                    <input type="text" name="nama" id="edit_nama" required class="{{ $inputClass }}">
-                </div>
+    <form id="deleteForm" method="POST" action="">
+        @csrf
+        @method('DELETE')
 
-                <div>
-                    <label class="{{ $labelClass }}">NIM <span class="text-red-400">*</span></label>
-                    <input type="text" name="nim" id="edit_nim" inputmode="numeric" pattern="[0-9]{5,20}" title="NIM harus berupa 5-20 digit angka" required class="{{ $inputClass }}">
-                </div>
-
-                <div>
-                    <label class="{{ $labelClass }}">Email <span class="text-red-400">*</span></label>
-                    <input type="email" name="email" id="edit_email" required class="{{ $inputClass }}">
-                </div>
-
-                <div>
-                    <label class="{{ $labelClass }}">Angkatan <span class="text-red-400">*</span></label>
-                    <input type="number" name="angkatan" id="edit_angkatan" min="2000" max="{{ date('Y') + 1 }}" required class="{{ $inputClass }}">
-                </div>
-
-                <div>
-                    <label class="{{ $labelClass }}">Program Studi <span class="text-red-400">*</span></label>
-                    <input type="text" name="prodi" id="edit_prodi" list="prodiOptions" placeholder="Pilih atau ketik Program Studi" required class="{{ $inputClass }}">
-                </div>
-
-                <datalist id="prodiOptions">
-                    @foreach($prodiList as $prodiOpt)
-                        <option value="{{ $prodiOpt }}"></option>
-                    @endforeach
-                </datalist>
-
-                <div>
-                    <label class="{{ $labelClass }}">Status Akun <span class="text-red-400">*</span></label>
-                    <select name="status_akun" id="edit_status_akun" required class="{{ $inputClass }}">
-                        <option value="aktif">Aktif</option>
-                        <option value="nonaktif">Nonaktif</option>
-                    </select>
-                </div>
-
-                <div class="md:col-span-2">
-                    <label class="{{ $labelClass }}">Topik TA</label>
-                    <input type="text" name="topik_ta" id="edit_topik_ta" class="{{ $inputClass }}">
-                </div>
-
-                <div class="md:col-span-2">
-                    <label class="{{ $labelClass }}">Judul TA</label>
-                    <input type="text" name="judul_ta" id="edit_judul_ta" class="{{ $inputClass }}">
-                </div>
-            </div>
-
-            <div class="flex gap-4 mt-8">
-                <button
-                    type="button"
-                    onclick="document.getElementById('editStudentModal').classList.add('hidden')"
-                    class="{{ $secondaryButtonClass }}"
-                >
-                    Batal
-                </button>
-
-                <button
-                    type="submit"
-                    class="flex-1 py-3 rounded-2xl theme-primary-btn text-base font-semibold transition"
-                >
-                    Simpan Perubahan
-                </button>
-            </div>
-        </form>
-    </div>
-</div>
-
-{{-- ============================================================ --}}
-{{-- MODAL: DELETE STUDENT --}}
-{{-- ============================================================ --}}
-<div id="deleteStudentModal" class="{{ $modalOverlayClass }}">
-    <div class="max-w-xl {{ $modalPanelClass }}">
-        <h2 class="theme-text-main text-2xl font-bold mb-4">Konfirmasi Hapus</h2>
-
-        <p class="theme-text-muted text-base leading-7 mb-2">
-            Apakah Anda yakin ingin menghapus mahasiswa
-            <span id="delete_nama" class="theme-text-main font-semibold"></span>?
-        </p>
-
-        <p class="text-[var(--color-error-text)] text-sm mb-8">Tindakan ini tidak dapat dibatalkan.</p>
-
-        <form id="deleteForm" method="POST" action="">
-            @csrf
-            @method('DELETE')
-
-            <div class="flex gap-4">
-                <button
-                    type="button"
-                    onclick="document.getElementById('deleteStudentModal').classList.add('hidden')"
-                    class="{{ $secondaryButtonClass }}"
-                >
-                    Batal
-                </button>
-
-                <button
-                    type="submit"
-                    class="flex-1 py-3 rounded-2xl bg-[var(--color-error-text)] text-white text-base font-semibold hover:opacity-90 transition"
-                >
-                    Hapus
-                </button>
-            </div>
-        </form>
-    </div>
-</div>
+        <div class="flex flex-col-reverse sm:flex-row gap-3">
+            <button type="button" onclick="window.closeAdminModal('deleteStudentModal')" class="flex-1 py-2.5 px-4 theme-secondary-btn text-sm font-semibold">
+                Batal
+            </button>
+            <button type="submit" class="flex-1 py-2.5 px-4 min-h-[44px] rounded-xl bg-[#B42318] hover:bg-[#912018] text-white text-sm font-semibold transition">
+                Hapus Mahasiswa
+            </button>
+        </div>
+    </form>
+</x-admin.modal>
 
 @endsection
 
 @push('scripts')
 <script>
-    // ==================== VIEW MODAL ====================
-    function openViewModal(row) {
+    function openViewModal(row, triggerEl = null) {
         const d = row.dataset;
 
         document.getElementById('view_nama').value     = d.nama;
@@ -546,11 +403,10 @@
         document.getElementById('view_judul').value    = d.judul || '-';
         document.getElementById('view_status').value   = d.status;
 
-        document.getElementById('viewStudentModal').classList.remove('hidden');
+        window.openAdminModal('viewStudentModal', triggerEl);
     }
 
-    // ==================== EDIT MODAL ====================
-    function openEditModal(row, urlEdit) {
+    function openEditModal(row, urlEdit, triggerEl = null) {
         const d = row.dataset;
 
         document.getElementById('edit_nama').value     = d.nama;
@@ -567,17 +423,16 @@
         }
 
         document.getElementById('editForm').action = urlEdit;
-        document.getElementById('editStudentModal').classList.remove('hidden');
+        window.openAdminModal('editStudentModal', triggerEl);
     }
 
-    // ==================== DELETE MODAL ====================
-    function openDeleteModal(row, urlDelete) {
+    function openDeleteModal(row, urlDelete, triggerEl = null) {
         const d = row.dataset;
 
         document.getElementById('delete_nama').textContent = d.nama;
         document.getElementById('deleteForm').action = urlDelete;
 
-        document.getElementById('deleteStudentModal').classList.remove('hidden');
+        window.openAdminModal('deleteStudentModal', triggerEl);
     }
 </script>
 @endpush
