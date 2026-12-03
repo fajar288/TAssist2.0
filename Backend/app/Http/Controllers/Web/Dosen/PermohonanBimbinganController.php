@@ -29,7 +29,7 @@ class PermohonanBimbinganController extends Controller
         }
 
         $permohonan = $query
-            ->orderByRaw("FIELD(status, 'menunggu', 'diterima', 'ditolak')")
+            ->orderByRaw("CASE status WHEN 'menunggu' THEN 1 WHEN 'diterima' THEN 2 WHEN 'ditolak' THEN 3 ELSE 4 END")
             ->orderByDesc('tanggal_pengajuan')
             ->paginate(10)
             ->withQueryString();

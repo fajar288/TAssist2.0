@@ -48,7 +48,7 @@ class JadwalBimbinganController extends Controller
         }
 
         $jadwal = $query
-            ->orderByRaw("FIELD(status_konfirmasi, 'menunggu', 'dikonfirmasi', 'ditolak')")
+            ->orderByRaw("CASE status_konfirmasi WHEN 'menunggu' THEN 1 WHEN 'dikonfirmasi' THEN 2 WHEN 'ditolak' THEN 3 ELSE 4 END")
             ->orderByDesc('tanggal')
             ->orderByDesc('waktu_mulai')
             ->paginate(10)
