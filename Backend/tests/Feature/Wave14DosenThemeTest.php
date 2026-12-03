@@ -10,14 +10,13 @@ use App\Models\PermohonanBimbingan;
 use App\Models\ProgresTA;
 use App\Models\VersiDokumen;
 
-it('renders the Dosen login page with light theme default, Poppins stack, and zero antislop tokens', function () {
+it('renders the Dosen login page with dark glass theme, Poppins stack, and zero antislop tokens', function () {
     $this->withoutVite();
 
     $response = $this->get('/dosen/login');
 
     $response->assertOk()
-        ->assertSee('<html lang="id"', false)
-        ->assertSee("localStorage.getItem('tassist-theme') || 'light'", false)
+        ->assertSee('<html lang="id" data-theme="dark">', false)
         ->assertSee('Portal Dosen')
         ->assertDontSee('font-family: Inter', false)
         ->assertDontSee('Instrument Sans', false)

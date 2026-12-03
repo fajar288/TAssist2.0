@@ -67,11 +67,10 @@ it('aligns app.css tokens with Mobile AppTheme and removes AI-slop styles (T-105
 it('renders all admin pages with unified light-default theme, accessibility hooks, and zero slop tokens (T-106 - T-109)', function () {
     $this->withoutVite();
 
-    // Guest login page
+    // Guest login page (fixed dark frosted glass per Wave 15)
     $loginHtml = $this->get('/admin/login')
         ->assertOk()
-        ->assertSee('<html lang="id">', false)
-        ->assertSee("localStorage.getItem('tassist-theme') || 'light'", false)
+        ->assertSee('<html lang="id" data-theme="dark">', false)
         ->assertSee('Masuk ke Portal Admin')
         ->getContent();
 

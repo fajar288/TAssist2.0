@@ -669,6 +669,35 @@
         color: #FFFFFF;
     }
 
+    /* Login Stage & Dark Frosted Glass Card (shared by Admin & Dosen login) */
+    .tassist-login-stage {
+        position: relative;
+        min-height: 100vh;
+        background-color: #152442;
+        background-size: cover;
+        background-position: center;
+        background-repeat: no-repeat;
+    }
+
+    .tassist-login-scrim {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        background: radial-gradient(circle at center, rgba(6, 14, 30, 0.24) 0%, rgba(6, 14, 30, 0.52) 100%);
+    }
+
+    .tassist-login-glass {
+        background-color: rgba(16, 29, 51, 0.78);
+        backdrop-filter: blur(16px) saturate(145%);
+        -webkit-backdrop-filter: blur(16px) saturate(145%);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        box-shadow: 0 24px 48px rgba(4, 10, 22, 0.56);
+    }
+
+    .tassist-login-glass-muted {
+        color: #CBD5E1;
+    }
+
     .tassist-stat-card {
         position: relative;
         background-color: var(--color-surface);
