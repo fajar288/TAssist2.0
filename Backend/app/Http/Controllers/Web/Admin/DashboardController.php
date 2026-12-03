@@ -72,7 +72,8 @@ class DashboardController extends Controller
             ->each(function ($m) use (&$recentActivity) {
                 $recentActivity->push([
                     'type'    => 'mahasiswa',
-                    'color'   => '#0057B8',
+                    'tone'    => 'info',
+                    'color'   => '#0D4AA3',
                     'title'   => 'Mahasiswa baru terdaftar',
                     'desc'    => $m->user?->nama ?? 'Mahasiswa',
                     'time'    => $m->created_at,
@@ -83,18 +84,24 @@ class DashboardController extends Controller
         PermohonanBimbingan::with(['mahasiswa.user', 'dosen.user'])
             ->orderByDesc('created_at')->limit(3)->get()
             ->each(function ($p) use (&$recentActivity) {
+                $statusTone = match($p->status) {
+                    'diterima' => 'success',
+                    'ditolak'  => 'danger',
+                    default    => 'warning',
+                };
                 $statusColor = match($p->status) {
-                    'diterima' => '#3DDC97',
-                    'ditolak'  => '#FF4D4D',
-                    default    => '#FFB900',
+                    'diterima' => '#047857',
+                    'ditolak'  => '#B42318',
+                    default    => '#B45309',
                 };
                 $mhsNama = $p->mahasiswa?->user?->nama ?? 'Mahasiswa';
                 $dsnNama = $p->dosen?->user?->nama ?? 'Dosen';
                 $recentActivity->push([
                     'type'  => 'permohonan',
+                    'tone'  => $statusTone,
                     'color' => $statusColor,
                     'title' => 'Permohonan ' . $p->status,
-                    'desc'  => $mhsNama . ' → ' . $dsnNama,
+                    'desc'  => $mhsNama . ' ke ' . $dsnNama,
                     'time'  => $p->created_at,
                 ]);
             });
@@ -104,7 +111,8 @@ class DashboardController extends Controller
             ->each(function ($d) use (&$recentActivity) {
                 $recentActivity->push([
                     'type'  => 'kuota',
-                    'color' => '#4DA3FF',
+                    'tone'  => 'info',
+                    'color' => '#0D4AA3',
                     'title' => 'Kuota diperbarui',
                     'desc'  => ($d->user?->nama ?? 'Dosen') . " ({$d->kuota_bimbingan} slot)",
                     'time'  => $d->updated_at,

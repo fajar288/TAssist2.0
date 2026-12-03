@@ -6,45 +6,41 @@
 
 @section('content')
 <div class="space-y-5">
-    <form method="GET" action="{{ route('admin.monitoring.jadwal') }}" class="flex flex-wrap items-center gap-3">
-        <select name="status" onchange="this.form.submit()" class="min-w-[180px] px-4 py-3 rounded-2xl border theme-input text-sm outline-none">
-            <option value="">Semua Status</option>
-            <option value="menunggu" {{ request('status') === 'menunggu' ? 'selected' : '' }}>Menunggu</option>
-            <option value="dikonfirmasi" {{ request('status') === 'dikonfirmasi' ? 'selected' : '' }}>Dikonfirmasi</option>
-            <option value="ditolak" {{ request('status') === 'ditolak' ? 'selected' : '' }}>Ditolak</option>
-            <option value="selesai" {{ request('status') === 'selesai' ? 'selected' : '' }}>Selesai</option>
-        </select>
+    <x-admin.filter-bar :action="route('admin.monitoring.jadwal')">
+        <div class="w-full sm:w-auto sm:min-w-[200px]">
+            <label for="filterJadwalStatus" class="sr-only">Filter status jadwal</label>
+            <select id="filterJadwalStatus" name="status" onchange="this.form.submit()" class="w-full px-4 py-2.5 min-h-[44px] rounded-xl border theme-input text-sm">
+                <option value="">Semua Status</option>
+                <option value="menunggu" {{ request('status') === 'menunggu' ? 'selected' : '' }}>Menunggu</option>
+                <option value="dikonfirmasi" {{ request('status') === 'dikonfirmasi' ? 'selected' : '' }}>Dikonfirmasi</option>
+                <option value="ditolak" {{ request('status') === 'ditolak' ? 'selected' : '' }}>Ditolak</option>
+                <option value="selesai" {{ request('status') === 'selesai' ? 'selected' : '' }}>Selesai</option>
+            </select>
+        </div>
 
         @if(request('status'))
-            <a href="{{ route('admin.monitoring.jadwal') }}" class="px-4 py-3 rounded-2xl border theme-border text-sm theme-text-muted hover:bg-[var(--color-hover)] transition">
-                Reset Filter
+            <a href="{{ route('admin.monitoring.jadwal') }}" class="inline-flex items-center justify-center px-4 py-2.5 min-h-[44px] theme-secondary-btn text-sm font-medium">
+                Atur Ulang Filter
             </a>
         @endif
-    </form>
+    </x-admin.filter-bar>
 
-    <div class="rounded-[24px] overflow-hidden border theme-border theme-card">
+    <x-admin.card padding="p-0" class="overflow-hidden">
         <div class="overflow-x-auto">
-            <table class="w-full border-collapse">
+            <table class="w-full border-collapse text-left">
                 <thead>
-                    <tr class="theme-bg-card border-b theme-border">
-                        <th class="px-5 py-4 text-left text-xs font-semibold theme-text-muted">Mahasiswa &amp; Dosen</th>
-                        <th class="px-5 py-4 text-left text-xs font-semibold theme-text-muted">Tanggal &amp; Waktu</th>
-                        <th class="px-5 py-4 text-left text-xs font-semibold theme-text-muted">Mode</th>
-                        <th class="px-5 py-4 text-left text-xs font-semibold theme-text-muted">Pengaju</th>
-                        <th class="px-5 py-4 text-left text-xs font-semibold theme-text-muted">Status</th>
-                        <th class="px-5 py-4 text-left text-xs font-semibold theme-text-muted">Catatan</th>
+                    <tr class="tassist-table-head text-xs font-semibold">
+                        <th class="px-5 py-4">Mahasiswa &amp; Dosen</th>
+                        <th class="px-5 py-4">Tanggal &amp; Waktu</th>
+                        <th class="px-5 py-4">Mode</th>
+                        <th class="px-5 py-4">Pengaju</th>
+                        <th class="px-5 py-4">Status</th>
+                        <th class="px-5 py-4">Catatan</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y theme-border-soft">
+                <tbody class="divide-y theme-border">
                     @forelse($jadwal as $j)
-                        @php
-                            $badgeClass = match($j->status_konfirmasi) {
-                                'dikonfirmasi', 'selesai' => 'bg-[var(--color-success-bg)] text-[var(--color-success-text)]',
-                                'ditolak'                 => 'bg-[var(--color-error-bg)] text-[var(--color-error-text)]',
-                                default                   => 'bg-[rgba(255,185,0,0.15)] text-[#FFB900]',
-                            };
-                        @endphp
-                        <tr class="hover:bg-[var(--color-hover)] transition">
+                        <tr class="tassist-table-row">
                             <td class="px-5 py-4">
                                 <p class="text-sm font-semibold theme-text-main">{{ $j->bimbingan?->mahasiswa?->user?->nama ?? '-' }}</p>
                                 <p class="text-xs theme-text-muted">Pembimbing: {{ $j->bimbingan?->dosen?->user?->nama ?? '-' }}</p>
@@ -59,16 +55,17 @@
                                 <p class="text-xs theme-text-muted capitalize">{{ $j->pengaju?->role ?? '-' }}</p>
                             </td>
                             <td class="px-5 py-4">
-                                <span class="px-3 py-1 rounded-full text-xs font-semibold capitalize {{ $badgeClass }}">
-                                    {{ $j->status_konfirmasi }}
-                                </span>
+                                <x-admin.status-badge :status="$j->status_konfirmasi" />
                             </td>
                             <td class="px-5 py-4 text-xs theme-text-muted max-w-xs">{{ $j->catatan ?: '-' }}</td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="px-5 py-12 text-center text-sm theme-text-muted">
-                                Belum ada jadwal bimbingan tercatat.
+                            <td colspan="6">
+                                <x-admin.empty-state
+                                    title="Belum ada jadwal bimbingan tercatat"
+                                    description="Jadwal pertemuan yang diajukan mahasiswa maupun dosen akan muncul di sini."
+                                />
                             </td>
                         </tr>
                     @endforelse
@@ -76,11 +73,7 @@
             </table>
         </div>
 
-        @if($jadwal->hasPages())
-            <div class="px-5 py-4 border-t theme-border">
-                {{ $jadwal->links() }}
-            </div>
-        @endif
-    </div>
+        <x-admin.pagination :paginator="$jadwal" label="jadwal" />
+    </x-admin.card>
 </div>
 @endsection

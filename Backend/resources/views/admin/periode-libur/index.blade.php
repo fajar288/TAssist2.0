@@ -2,60 +2,65 @@
 
 @section('title', 'Periode Libur Akademik - TAssist Admin')
 @section('page-title', 'Periode Libur Akademik')
-@section('page-subtitle', 'Kelola kalender libur resmi agar pengingat bimbingan idle (nudge) dijeda otomatis')
+@section('page-subtitle', 'Kelola kalender libur resmi agar pengingat bimbingan tidak aktif dijeda otomatis')
 
 @section('content')
 @php
-    $inputClass = 'w-full px-4 py-3 rounded-2xl border theme-input text-sm outline-none transition-all duration-200';
-    $labelClass = 'block theme-text-muted text-sm font-medium mb-2';
-    $modalOverlayClass = 'hidden fixed inset-0 z-50 bg-[rgba(0,0,0,0.72)] flex items-center justify-center p-4';
-    $modalPanelClass = 'w-full max-w-xl rounded-[24px] p-6 border theme-card';
+    $inputClass = 'w-full px-4 py-2.5 min-h-[44px] rounded-xl border theme-input text-sm';
+    $labelClass = 'block theme-text-main text-sm font-medium mb-1.5';
 @endphp
 
 <div class="space-y-5">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-        <form method="GET" action="{{ route('admin.periode-libur.index') }}" class="flex-1 min-w-[240px] max-w-md">
+    <x-admin.filter-bar :action="route('admin.periode-libur.index')" class="justify-between">
+        <div class="relative flex-1 min-w-[220px] max-w-md">
+            <label for="searchLibur" class="sr-only">Cari keterangan periode libur</label>
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 theme-text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z"/>
+            </svg>
             <input
-                type="text"
+                id="searchLibur"
+                type="search"
                 name="search"
                 value="{{ request('search') }}"
                 placeholder="Cari keterangan periode libur..."
                 onchange="this.form.submit()"
-                class="{{ $inputClass }}"
+                class="w-full pl-10 pr-4 py-2.5 min-h-[44px] rounded-xl border theme-input text-sm"
             >
-        </form>
+        </div>
 
         <button
             type="button"
-            onclick="document.getElementById('addLiburModal').classList.remove('hidden')"
-            class="inline-flex items-center gap-2 px-5 py-3 rounded-2xl theme-primary-btn text-sm font-semibold transition"
+            onclick="window.openAdminModal('addLiburModal', this)"
+            class="inline-flex items-center justify-center gap-2 px-5 py-2.5 min-h-[44px] rounded-xl theme-primary-btn text-sm font-semibold whitespace-nowrap"
         >
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
             </svg>
             Tambah Periode Libur
         </button>
-    </div>
+    </x-admin.filter-bar>
 
-    <div class="rounded-[24px] overflow-hidden border theme-border theme-card">
+    <x-admin.card padding="p-0" class="overflow-hidden">
         <div class="overflow-x-auto">
-            <table class="w-full border-collapse">
+            <table class="w-full border-collapse text-left">
                 <thead>
-                    <tr class="theme-bg-card border-b theme-border">
-                        <th class="px-5 py-4 text-left text-xs font-semibold theme-text-muted">Keterangan</th>
-                        <th class="px-5 py-4 text-left text-xs font-semibold theme-text-muted">Tanggal Mulai</th>
-                        <th class="px-5 py-4 text-left text-xs font-semibold theme-text-muted">Tanggal Selesai</th>
-                        <th class="px-5 py-4 text-left text-xs font-semibold theme-text-muted">Status</th>
-                        <th class="px-5 py-4 text-right text-xs font-semibold theme-text-muted">Aksi</th>
+                    <tr class="tassist-table-head text-xs font-semibold">
+                        <th class="px-5 py-4">Keterangan</th>
+                        <th class="px-5 py-4">Tanggal Mulai</th>
+                        <th class="px-5 py-4">Tanggal Selesai</th>
+                        <th class="px-5 py-4">Status</th>
+                        <th class="px-5 py-4 text-right">Aksi</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y theme-border-soft">
+                <tbody class="divide-y theme-border">
                     @forelse($periodeLibur as $item)
                         @php
                             $sedangBerlangsung = $item->isBerlangsung();
                             $sudahLewat = $item->selesai && $item->selesai->lt(now()->startOfDay());
+                            $statusVariant = $sedangBerlangsung ? 'success' : ($sudahLewat ? 'neutral' : 'info');
+                            $statusLabel = $sedangBerlangsung ? 'Berlangsung' : ($sudahLewat ? 'Selesai' : 'Terjadwal');
                         @endphp
-                        <tr class="hover:bg-[var(--color-hover)] transition"
+                        <tr class="tassist-table-row"
                             data-id="{{ $item->periode_libur_id }}"
                             data-mulai="{{ $item->mulai?->format('Y-m-d') }}"
                             data-selesai="{{ $item->selesai?->format('Y-m-d') }}"
@@ -64,35 +69,34 @@
                             <td class="px-5 py-4 text-sm theme-text-muted whitespace-nowrap">{{ $item->mulai?->format('d M Y') }}</td>
                             <td class="px-5 py-4 text-sm theme-text-muted whitespace-nowrap">{{ $item->selesai?->format('d M Y') }}</td>
                             <td class="px-5 py-4">
-                                @if($sedangBerlangsung)
-                                    <span class="px-3 py-1 rounded-full text-xs font-semibold bg-[var(--color-success-bg)] text-[var(--color-success-text)]">Berlangsung</span>
-                                @elseif($sudahLewat)
-                                    <span class="px-3 py-1 rounded-full text-xs font-semibold bg-[var(--color-hover)] theme-text-muted">Selesai</span>
-                                @else
-                                    <span class="px-3 py-1 rounded-full text-xs font-semibold bg-[var(--color-primary-soft)] text-[var(--color-accent)]">Terjadwal</span>
-                                @endif
+                                <x-admin.status-badge :variant="$statusVariant" :label="$statusLabel" />
                             </td>
-                            <td class="px-5 py-4 text-right space-x-3 whitespace-nowrap">
-                                <button
-                                    type="button"
-                                    onclick="openEditLiburModal(this.closest('tr'))"
-                                    class="text-xs font-semibold text-[#FFB900] hover:underline"
-                                >
-                                    Edit
-                                </button>
-                                <form method="POST" action="{{ route('admin.periode-libur.destroy', $item->periode_libur_id) }}" class="inline" onsubmit="return confirm('Hapus periode libur ini?')">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="text-xs font-semibold text-[var(--color-error-text)] hover:underline">
+                            <td class="px-5 py-4">
+                                <div class="flex items-center justify-end gap-2">
+                                    <button
+                                        type="button"
+                                        onclick="openEditLiburModal(this.closest('tr'), this)"
+                                        class="px-3.5 py-2 min-h-[44px] rounded-xl theme-badge-gold text-xs font-semibold hover:opacity-90 transition"
+                                    >
+                                        Ubah
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onclick="openDeleteLiburModal(this.closest('tr'), '{{ route('admin.periode-libur.destroy', $item->periode_libur_id) }}', this)"
+                                        class="px-3.5 py-2 min-h-[44px] rounded-xl theme-badge-danger text-xs font-semibold hover:opacity-90 transition"
+                                    >
                                         Hapus
                                     </button>
-                                </form>
+                                </div>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="px-5 py-12 text-center text-sm theme-text-muted">
-                                Belum ada periode libur akademik yang terdaftar.
+                            <td colspan="5">
+                                <x-admin.empty-state
+                                    title="Belum ada periode libur akademik"
+                                    description="Tambahkan jadwal libur akademik agar pengingat otomatis dijeda pada tanggal tersebut."
+                                />
                             </td>
                         </tr>
                     @endforelse
@@ -100,86 +104,98 @@
             </table>
         </div>
 
-        @if($periodeLibur->hasPages())
-            <div class="px-5 py-4 border-t theme-border">
-                {{ $periodeLibur->links() }}
-            </div>
-        @endif
-    </div>
+        <x-admin.pagination :paginator="$periodeLibur" label="periode libur" />
+    </x-admin.card>
 </div>
 
 {{-- Modal Tambah --}}
-<div id="addLiburModal" class="{{ $modalOverlayClass }}">
-    <div class="{{ $modalPanelClass }}">
-        <div class="flex items-center justify-between mb-6">
-            <h2 class="theme-text-main text-xl font-bold">Tambah Periode Libur</h2>
-            <button type="button" onclick="document.getElementById('addLiburModal').classList.add('hidden')" class="theme-text-muted">&times;</button>
+<x-admin.modal id="addLiburModal" title="Tambah Periode Libur" max-width="max-w-xl">
+    <form method="POST" action="{{ route('admin.periode-libur.store') }}" class="space-y-4">
+        @csrf
+        <div>
+            <label for="add_libur_keterangan" class="{{ $labelClass }}">Keterangan <span class="text-[var(--color-error-text)]">*</span></label>
+            <input id="add_libur_keterangan" type="text" name="keterangan" required placeholder="Contoh: Libur Semester Ganjil 2026" class="{{ $inputClass }}">
         </div>
-        <form method="POST" action="{{ route('admin.periode-libur.store') }}" class="space-y-4">
-            @csrf
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-                <label class="{{ $labelClass }}">Keterangan</label>
-                <input type="text" name="keterangan" required placeholder="Contoh: Libur Semester Ganjil 2026" class="{{ $inputClass }}">
+                <label for="add_libur_mulai" class="{{ $labelClass }}">Tanggal Mulai <span class="text-[var(--color-error-text)]">*</span></label>
+                <input id="add_libur_mulai" type="date" name="mulai" required class="{{ $inputClass }}">
             </div>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                    <label class="{{ $labelClass }}">Tanggal Mulai</label>
-                    <input type="date" name="mulai" required class="{{ $inputClass }}">
-                </div>
-                <div>
-                    <label class="{{ $labelClass }}">Tanggal Selesai</label>
-                    <input type="date" name="selesai" required class="{{ $inputClass }}">
-                </div>
+            <div>
+                <label for="add_libur_selesai" class="{{ $labelClass }}">Tanggal Selesai <span class="text-[var(--color-error-text)]">*</span></label>
+                <input id="add_libur_selesai" type="date" name="selesai" required class="{{ $inputClass }}">
             </div>
-            <div class="flex justify-end gap-3 pt-4">
-                <button type="button" onclick="document.getElementById('addLiburModal').classList.add('hidden')" class="px-5 py-2.5 rounded-xl border theme-border text-sm theme-text-muted">Batal</button>
-                <button type="submit" class="px-5 py-2.5 rounded-xl theme-primary-btn text-sm font-semibold">Simpan</button>
-            </div>
-        </form>
-    </div>
-</div>
+        </div>
+        <div class="flex flex-col-reverse sm:flex-row justify-end gap-3 pt-2">
+            <button type="button" onclick="window.closeAdminModal('addLiburModal')" class="px-5 py-2.5 theme-secondary-btn text-sm font-semibold">Batal</button>
+            <button type="submit" class="px-5 py-2.5 theme-primary-btn text-sm font-semibold">Simpan</button>
+        </div>
+    </form>
+</x-admin.modal>
 
-{{-- Modal Edit --}}
-<div id="editLiburModal" class="{{ $modalOverlayClass }}">
-    <div class="{{ $modalPanelClass }}">
-        <div class="flex items-center justify-between mb-6">
-            <h2 class="theme-text-main text-xl font-bold">Edit Periode Libur</h2>
-            <button type="button" onclick="document.getElementById('editLiburModal').classList.add('hidden')" class="theme-text-muted">&times;</button>
+{{-- Modal Ubah --}}
+<x-admin.modal id="editLiburModal" title="Ubah Periode Libur" max-width="max-w-xl">
+    <form id="editLiburForm" method="POST" class="space-y-4">
+        @csrf
+        @method('PUT')
+        <div>
+            <label for="edit_keterangan" class="{{ $labelClass }}">Keterangan <span class="text-[var(--color-error-text)]">*</span></label>
+            <input type="text" id="edit_keterangan" name="keterangan" required class="{{ $inputClass }}">
         </div>
-        <form id="editLiburForm" method="POST" class="space-y-4">
-            @csrf
-            @method('PUT')
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-                <label class="{{ $labelClass }}">Keterangan</label>
-                <input type="text" id="edit_keterangan" name="keterangan" required class="{{ $inputClass }}">
+                <label for="edit_mulai" class="{{ $labelClass }}">Tanggal Mulai <span class="text-[var(--color-error-text)]">*</span></label>
+                <input type="date" id="edit_mulai" name="mulai" required class="{{ $inputClass }}">
             </div>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                    <label class="{{ $labelClass }}">Tanggal Mulai</label>
-                    <input type="date" id="edit_mulai" name="mulai" required class="{{ $inputClass }}">
-                </div>
-                <div>
-                    <label class="{{ $labelClass }}">Tanggal Selesai</label>
-                    <input type="date" id="edit_selesai" name="selesai" required class="{{ $inputClass }}">
-                </div>
+            <div>
+                <label for="edit_selesai" class="{{ $labelClass }}">Tanggal Selesai <span class="text-[var(--color-error-text)]">*</span></label>
+                <input type="date" id="edit_selesai" name="selesai" required class="{{ $inputClass }}">
             </div>
-            <div class="flex justify-end gap-3 pt-4">
-                <button type="button" onclick="document.getElementById('editLiburModal').classList.add('hidden')" class="px-5 py-2.5 rounded-xl border theme-border text-sm theme-text-muted">Batal</button>
-                <button type="submit" class="px-5 py-2.5 rounded-xl theme-primary-btn text-sm font-semibold">Simpan Perubahan</button>
-            </div>
-        </form>
-    </div>
-</div>
+        </div>
+        <div class="flex flex-col-reverse sm:flex-row justify-end gap-3 pt-2">
+            <button type="button" onclick="window.closeAdminModal('editLiburModal')" class="px-5 py-2.5 theme-secondary-btn text-sm font-semibold">Batal</button>
+            <button type="submit" class="px-5 py-2.5 theme-primary-btn text-sm font-semibold">Simpan Perubahan</button>
+        </div>
+    </form>
+</x-admin.modal>
+
+{{-- Modal Hapus --}}
+<x-admin.modal id="deleteLiburModal" title="Konfirmasi Hapus" max-width="max-w-lg">
+    <p class="theme-text-secondary text-sm leading-relaxed mb-2">
+        Apakah Anda yakin ingin menghapus periode libur
+        <span id="delete_libur_nama" class="theme-text-main font-semibold"></span>?
+    </p>
+    <p class="text-[var(--color-error-text)] text-xs font-medium mb-6">Tindakan ini tidak dapat dibatalkan.</p>
+
+    <form id="deleteLiburForm" method="POST" action="">
+        @csrf
+        @method('DELETE')
+        <div class="flex flex-col-reverse sm:flex-row gap-3">
+            <button type="button" onclick="window.closeAdminModal('deleteLiburModal')" class="flex-1 py-2.5 px-4 theme-secondary-btn text-sm font-semibold">
+                Batal
+            </button>
+            <button type="submit" class="flex-1 py-2.5 px-4 min-h-[44px] rounded-xl bg-[#B42318] hover:bg-[#912018] text-white text-sm font-semibold transition">
+                Hapus Periode
+            </button>
+        </div>
+    </form>
+</x-admin.modal>
 
 @push('scripts')
 <script>
-    function openEditLiburModal(row) {
+    function openEditLiburModal(row, triggerEl = null) {
         const id = row.dataset.id;
         document.getElementById('editLiburForm').action = "{{ url('/admin/periode-libur') }}/" + id;
         document.getElementById('edit_keterangan').value = row.dataset.keterangan || '';
         document.getElementById('edit_mulai').value = row.dataset.mulai || '';
         document.getElementById('edit_selesai').value = row.dataset.selesai || '';
-        document.getElementById('editLiburModal').classList.remove('hidden');
+        window.openAdminModal('editLiburModal', triggerEl);
+    }
+
+    function openDeleteLiburModal(row, url, triggerEl = null) {
+        document.getElementById('delete_libur_nama').textContent = row.dataset.keterangan || '';
+        document.getElementById('deleteLiburForm').action = url;
+        window.openAdminModal('deleteLiburModal', triggerEl);
     }
 </script>
 @endpush

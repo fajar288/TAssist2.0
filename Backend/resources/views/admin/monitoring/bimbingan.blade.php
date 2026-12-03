@@ -6,44 +6,47 @@
 
 @section('content')
 <div class="space-y-5">
-    <form method="GET" action="{{ route('admin.monitoring.bimbingan') }}" class="flex flex-wrap items-center gap-3">
-        <select name="status" onchange="this.form.submit()" class="min-w-[180px] px-4 py-3 rounded-2xl border theme-input text-sm outline-none">
-            <option value="">Semua Status</option>
-            <option value="aktif" {{ request('status') === 'aktif' ? 'selected' : '' }}>Aktif</option>
-            <option value="selesai" {{ request('status') === 'selesai' ? 'selected' : '' }}>Selesai</option>
-            <option value="dibatalkan" {{ request('status') === 'dibatalkan' ? 'selected' : '' }}>Dibatalkan</option>
-        </select>
+    <x-admin.filter-bar :action="route('admin.monitoring.bimbingan')">
+        <div class="w-full sm:w-auto sm:min-w-[200px]">
+            <label for="filterBimbinganStatus" class="sr-only">Filter status bimbingan</label>
+            <select id="filterBimbinganStatus" name="status" onchange="this.form.submit()" class="w-full px-4 py-2.5 min-h-[44px] rounded-xl border theme-input text-sm">
+                <option value="">Semua Status</option>
+                <option value="aktif" {{ request('status') === 'aktif' ? 'selected' : '' }}>Aktif</option>
+                <option value="selesai" {{ request('status') === 'selesai' ? 'selected' : '' }}>Selesai</option>
+                <option value="dibatalkan" {{ request('status') === 'dibatalkan' ? 'selected' : '' }}>Dibatalkan</option>
+            </select>
+        </div>
 
         @if(request('status'))
-            <a href="{{ route('admin.monitoring.bimbingan') }}" class="px-4 py-3 rounded-2xl border theme-border text-sm theme-text-muted hover:bg-[var(--color-hover)] transition">
-                Reset Filter
+            <a href="{{ route('admin.monitoring.bimbingan') }}" class="inline-flex items-center justify-center px-4 py-2.5 min-h-[44px] theme-secondary-btn text-sm font-medium">
+                Atur Ulang Filter
             </a>
         @endif
-    </form>
+    </x-admin.filter-bar>
 
-    <div class="rounded-[24px] overflow-hidden border theme-border theme-card">
+    <x-admin.card padding="p-0" class="overflow-hidden">
         <div class="overflow-x-auto">
-            <table class="w-full border-collapse">
+            <table class="w-full border-collapse text-left">
                 <thead>
-                    <tr class="theme-bg-card border-b theme-border">
-                        <th class="px-5 py-4 text-left text-xs font-semibold theme-text-muted">Mahasiswa</th>
-                        <th class="px-5 py-4 text-left text-xs font-semibold theme-text-muted">Dosen Pembimbing</th>
-                        <th class="px-5 py-4 text-left text-xs font-semibold theme-text-muted">Tanggal Mulai</th>
-                        <th class="px-5 py-4 text-left text-xs font-semibold theme-text-muted">Progres Terkini</th>
-                        <th class="px-5 py-4 text-left text-xs font-semibold theme-text-muted">Status</th>
+                    <tr class="tassist-table-head text-xs font-semibold">
+                        <th class="px-5 py-4">Mahasiswa</th>
+                        <th class="px-5 py-4">Dosen Pembimbing</th>
+                        <th class="px-5 py-4">Tanggal Mulai</th>
+                        <th class="px-5 py-4">Progres Terkini</th>
+                        <th class="px-5 py-4">Status</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y theme-border-soft">
+                <tbody class="divide-y theme-border">
                     @forelse($bimbingan as $b)
                         @php
-                            $badgeClass = match($b->status_bimbingan) {
-                                'selesai'    => 'bg-[var(--color-primary-soft)] text-[var(--color-accent)]',
-                                'dibatalkan' => 'bg-[var(--color-error-bg)] text-[var(--color-error-text)]',
-                                default      => 'bg-[var(--color-success-bg)] text-[var(--color-success-text)]',
-                            };
                             $pct = min(100, max(0, (float) ($b->progresAktif?->persentase ?? 0)));
+                            $statusVariant = match($b->status_bimbingan) {
+                                'selesai'    => 'info',
+                                'dibatalkan' => 'danger',
+                                default      => 'success',
+                            };
                         @endphp
-                        <tr class="hover:bg-[var(--color-hover)] transition">
+                        <tr class="tassist-table-row">
                             <td class="px-5 py-4">
                                 <p class="text-sm font-semibold theme-text-main">{{ $b->mahasiswa?->user?->nama ?? '-' }}</p>
                                 <p class="text-xs theme-text-muted">{{ $b->mahasiswa?->nim ?? '-' }} &bull; {{ $b->mahasiswa?->prodi ?? '-' }}</p>
@@ -56,24 +59,25 @@
                                 {{ $b->tanggal_mulai?->format('d M Y') ?? '-' }}
                             </td>
                             <td class="px-5 py-4 min-w-[180px]">
-                                <div class="flex items-center justify-between text-xs mb-1">
-                                    <span class="theme-text-muted">{{ $b->progresAktif?->status_progress ?? 'Belum ada progres' }}</span>
+                                <div class="flex items-center justify-between text-xs mb-1.5">
+                                    <span class="theme-text-muted">{{ $b->progresAktif?->status_progress ? ucwords(str_replace('_', ' ', $b->progresAktif->status_progress)) : 'Belum ada progres' }}</span>
                                     <span class="font-semibold theme-text-main">{{ number_format($pct, 0) }}%</span>
                                 </div>
-                                <div class="h-2 rounded-full overflow-hidden bg-[var(--color-border-soft)]">
-                                    <div class="h-full rounded-full bg-[var(--color-primary)]" style="width: {{ $pct }}%"></div>
+                                <div class="h-2 rounded-full overflow-hidden tassist-progress-track">
+                                    <div class="h-full rounded-full tassist-progress-fill" style="width: {{ $pct }}%"></div>
                                 </div>
                             </td>
                             <td class="px-5 py-4">
-                                <span class="px-3 py-1 rounded-full text-xs font-semibold capitalize {{ $badgeClass }}">
-                                    {{ $b->status_bimbingan }}
-                                </span>
+                                <x-admin.status-badge :variant="$statusVariant" :label="ucfirst($b->status_bimbingan)" />
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="px-5 py-12 text-center text-sm theme-text-muted">
-                                Belum ada data bimbingan.
+                            <td colspan="5">
+                                <x-admin.empty-state
+                                    title="Belum ada data bimbingan"
+                                    description="Pasangan mahasiswa dan dosen pembimbing aktif akan tampil di sini."
+                                />
                             </td>
                         </tr>
                     @endforelse
@@ -81,11 +85,7 @@
             </table>
         </div>
 
-        @if($bimbingan->hasPages())
-            <div class="px-5 py-4 border-t theme-border">
-                {{ $bimbingan->links() }}
-            </div>
-        @endif
-    </div>
+        <x-admin.pagination :paginator="$bimbingan" label="bimbingan" />
+    </x-admin.card>
 </div>
 @endsection
