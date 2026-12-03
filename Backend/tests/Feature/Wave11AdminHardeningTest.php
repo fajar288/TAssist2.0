@@ -30,6 +30,8 @@ function adminWebSession(Admin $admin): array
 // =========================================================================
 
 it('regenerates session ID on admin web login and invalidates on logout (T-116)', function () {
+    $this->withoutVite();
+
     $user = User::factory()->admin()->create([
         'email'         => 'admin.t116@example.com',
         'password_hash' => Hash::make('password123'),
@@ -72,6 +74,8 @@ it('rejects admin login safely when user lacks admin profile record (T-116)', fu
 });
 
 it('blocks deactivated or demoted admins in AdminAuthMiddleware against live DB state (T-116)', function () {
+    $this->withoutVite();
+
     $admin = Admin::factory()->create();
     $session = adminWebSession($admin);
 
@@ -397,6 +401,8 @@ it('validates ambang_batas schema, types, and monotonicity on RiskConfig Web and
 });
 
 it('safely encodes Alpine x-data numeric bindings and normalizes BasisPengetahuan flags/tags (T-119)', function () {
+    $this->withoutVite();
+
     $admin = Admin::factory()->create();
     $session = adminWebSession($admin);
 

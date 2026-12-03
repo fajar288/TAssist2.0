@@ -361,6 +361,8 @@ it('throttles repeated login and Berita Acara PIN approval attempts (T-112)', fu
 });
 
 it('regenerates session on Web Dosen login and supports dibatalkan filter (T-114)', function () {
+    $this->withoutVite();
+
     $dosen = Dosen::factory()->create();
     $mhs   = Mahasiswa::factory()->create();
     Bimbingan::factory()->untuk($mhs, $dosen)->dibatalkan()->create();
