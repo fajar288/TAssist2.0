@@ -148,15 +148,15 @@ Pada aplikasi Flutter, pemanggilan data dibungkus oleh helper `fetchWithCache` y
 
 | Splash & Login | Dashboard Mahasiswa (Pra & Pasca Pembimbing) | Rekomendasi Pembimbing |
 | :---: | :---: | :---: |
-| <img src="Docs/screenshots/02_login.png" width="220" alt="Login" /> | <img src="Docs/screenshots/04_dashboard_mahasiswa_sudah_dospem.png" width="220" alt="Dashboard Mahasiswa" /> | <img src="Docs/screenshots/09_rekomendasi_dospem.png" width="220" alt="Rekomendasi Dospem" /> |
+| <img src="assets/screenshots/02_login.png" width="220" alt="Login" /> | <img src="assets/screenshots/04_dashboard_mahasiswa_sudah_dospem.png" width="220" alt="Dashboard Mahasiswa" /> | <img src="assets/screenshots/09_rekomendasi_dospem.png" width="220" alt="Rekomendasi Dospem" /> |
 
 | Dashboard Dosen | Anotasi Dokumen PDF | Peringatan Dini (Risk Scoring) |
 | :---: | :---: | :---: |
-| <img src="Docs/screenshots/05_dashboard_dosen.png" width="220" alt="Dashboard Dosen" /> | <img src="Docs/screenshots/07_anotasi_dokumen.png" width="220" alt="Anotasi Dokumen" /> | <img src="Docs/screenshots/08_peringatan_dini.png" width="220" alt="Peringatan Dini" /> |
+| <img src="assets/screenshots/05_dashboard_dosen.png" width="220" alt="Dashboard Dosen" /> | <img src="assets/screenshots/07_anotasi_dokumen.png" width="220" alt="Anotasi Dokumen" /> | <img src="assets/screenshots/08_peringatan_dini.png" width="220" alt="Peringatan Dini" /> |
 
 | Asisten Virtual (RAG Chatbot) | Berita Acara Bimbingan | Dashboard Admin (Mobile View) |
 | :---: | :---: | :---: |
-| <img src="Docs/screenshots/10_asisten_virtual.png" width="220" alt="Asisten Virtual" /> | <img src="Docs/screenshots/11a_berita_acara_dosen.png" width="220" alt="Berita Acara" /> | <img src="Docs/screenshots/06_dashboard_admin_mobile.png" width="220" alt="Dashboard Admin" /> |
+| <img src="assets/screenshots/10_asisten_virtual.png" width="220" alt="Asisten Virtual" /> | <img src="assets/screenshots/11a_berita_acara_dosen.png" width="220" alt="Berita Acara" /> | <img src="assets/screenshots/06_dashboard_admin_mobile.png" width="220" alt="Dashboard Admin" /> |
 
 ---
 
@@ -186,9 +186,7 @@ TAssist/
 │   │   ├── theme/                 # AppTheme & ThemeController
 │   │   └── widgets/               # Reusable UI components & SignaturePad
 │   └── test/                      # 16 file widget & unit tests
-├── Docs/
-│   ├── PRD_TAssist_v2.md          # Product Requirements Document v2.0
-│   ├── OPS_BASELINE.md            # Panduan operasi produksi (Queue, Scheduler, Firebase)
+├── assets/
 │   └── screenshots/               # Dokumentasi visual aplikasi
 └── THIRD_PARTY.md                 # Atribusi lisensi pihak ketiga
 ```
